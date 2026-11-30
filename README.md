@@ -1,122 +1,216 @@
-# Steam Games API
+# Steam Store Games API
 
-REST API untuk mencari, menyaring, dan melihat statistik game Steam berdasarkan genre, harga, dan rating. Dibuat dengan Laravel 12 dan MySQL sebagai tugas ETS Pemrograman API.
+REST API dan halaman web untuk dataset Kaggle *Steam Store Games (Clean dataset)* oleh nikdavis
+(27.075 game, data Mei 2019). Dibuat dengan Laravel 12 dan MySQL, diuji dengan Postman.
 
-## Dataset
+Proyek untuk ETS Pemrograman API. Catatan proses belajarnya ada di [`CATATAN.md`](CATATAN.md).
 
-[Steam Store Games (Clean dataset)](https://www.kaggle.com/datasets/nikdavis/steam-store-games) dari Kaggle (nikdavis), berisi 27.075 game (data sekitar Mei 2019).
+## Fitur
 
-Data sudah dibersihkan sebelum dipakai: duplikat dibuang berdasarkan `appid`, developer dan publisher yang kosong diisi `Unknown`, tanggal dinormalkan, kolom `owners` (rentang) dipecah menjadi `owners_min` dan `owners_max`, serta ditambahkan kolom turunan `positive_pct` dan `is_free`. Kolom yang tidak dipakai dibuang. Hasilnya ada di `database/data/steam_clean.csv`.
+- CRUD game: daftar dengan filter dan pagination, pencarian nama, peringkat, detail, tambah, ubah, hapus.
+- Statistik per genre dan per tahun rilis.
+- Keamanan berlapis: login **JWT**, **API key** untuk menulis data, logout dengan blacklist token.
+- **Monitoring** *Four Golden Signals* (Latency, Traffic, Errors, Saturation): setiap request dicatat ke database dan file log, ditampilkan sebagai dashboard di web dan endpoint JSON.
+- Halaman web (HTML, CSS, JavaScript biasa) di `/web/` untuk memakai API tanpa Postman.
+- Koleksi Postman: 27 request, 62 tes otomatis.
 
-## Teknologi
+## Yang dibutuhkan
 
-PHP 8.2, Laravel 12, MySQL/MariaDB (XAMPP), Postman.
+- XAMPP (MySQL) atau MySQL/MariaDB lain
+- PHP 8.2 atau lebih baru dan Composer
+- Git
+- Postman (untuk pengujian)
 
-## Cara menjalankan
+Cek di terminal: `php -v` dan `composer -V`.
 
-Syarat: XAMPP (MySQL menyala), PHP 8.2 atau lebih baru, Composer.
+## Pemasangan
 
-```
-git clone https://github.com/musyafakkorporat/ets-api-steam-games-laravel.git
-cd ets-api-steam-games-laravel
-composer install
-copy .env.example .env
-php artisan key:generate
-```
+1. Jalankan **MySQL** di XAMPP Control Panel.
+2. Buat database di phpMyAdmin (tab SQL):
 
-Buat database kosong lewat phpMyAdmin:
+   ```sql
+   CREATE DATABASE steam_learn CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
 
-```sql
-CREATE DATABASE steam_learn CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-```
+3. Unduh proyek dan pasang library:
 
-Atur koneksi di file `.env`:
+   ```
+   git clone https://github.com/MusHdzmn/ets-api-steam-games-laravel.git
+   cd ets-api-steam-games-laravel
+   composer install
+   ```
 
-```
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=steam_learn
-DB_USERNAME=root
-DB_PASSWORD=
-```
+4. Siapkan file pengaturan:
 
-Buat tabel, isi data, lalu jalankan server:
+   ```
+   copy .env.example .env
+   php artisan key:generate
+   php artisan jwt:secret
+   ```
 
-```
-php artisan migrate
-php artisan games:import
-php artisan serve
-```
+   (Di Linux atau macOS pakai `cp` sebagai ganti `copy`.)
 
-API berjalan di `http://127.0.0.1:8000/api`.
+5. Buka `.env`, lalu atur database dan API key:
+
+   ```
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=steam_learn
+   DB_USERNAME=root
+   DB_PASSWORD=
+
+   API_KEY=isi_dengan_kunci_acak_buatanmu
+   ```
+
+   Membuat API key acak:
+
+   ```
+   php -r "echo bin2hex(random_bytes(24));"
+   ```
+
+   `JWT_SECRET` sudah terisi otomatis oleh `php artisan jwt:secret`.
+   **Jangan** mengunggah `.env` ke Git. File itu sudah masuk `.gitignore`.
+
+6. Buat tabel dan isi data:
+
+   ```
+   php artisan migrate
+   php artisan games:import
+   ```
+
+   Hasil yang benar: `Berhasil mengimpor 27075 game.`
+
+7. Jalankan server (biarkan terminal tetap terbuka):
+
+   ```
+   php artisan serve
+   ```
+
+   - API: http://127.0.0.1:8000/api
+   - Halaman web: http://127.0.0.1:8000/web/
+
+Setelah mengubah `.env`, jalankan `php artisan config:clear` lalu mulai ulang `php artisan serve`.
 
 ## Endpoint
 
-| Method | URL | Fungsi | Status |
-| --- | --- | --- | --- |
-| GET | `/api/games` | Daftar game dengan filter dan pagination | 200 |
-| GET | `/api/games/search?q=` | Cari game berdasarkan nama | 200, 422 |
-| GET | `/api/games/top` | Game dengan rating tertinggi | 200 |
-| GET | `/api/games/{appid}` | Detail satu game | 200, 404 |
-| POST | `/api/games` | Tambah game | 201, 422 |
-| PUT | `/api/games/{appid}` | Ubah game (boleh sebagian kolom) | 200, 404, 422 |
-| DELETE | `/api/games/{appid}` | Hapus game | 200, 404 |
-| GET | `/api/stats/genre` | Statistik per genre | 200 |
-| GET | `/api/stats/year` | Statistik per tahun rilis | 200 |
+Alamat dasar: `http://127.0.0.1:8000/api`. Kirim header `Accept: application/json` pada semua request.
 
-### Parameter
+### Akun
 
-**`GET /api/games`**: `genre`, `min_price`, `max_price`, `year`, `per_page` (1 sampai 100, bawaan 20).
-Contoh: `/api/games?genre=RPG&min_price=10&max_price=30&per_page=5`
+| Method | Path | Akses | Keterangan | Status |
+| --- | --- | --- | --- | --- |
+| POST | `/auth/register` | publik | daftar (`name`, `email`, `password`, `password_confirmation`) | 201 / 422 |
+| POST | `/auth/login` | publik | masuk (`email`, `password`), mengembalikan `access_token` | 200 / 401 |
+| GET | `/auth/me` | token | data akun pemilik token | 200 / 401 |
+| POST | `/auth/refresh` | token | tukar token dengan yang baru | 200 / 401 |
+| POST | `/auth/logout` | token | cabut token (masuk blacklist) | 200 / 401 |
 
-**`GET /api/games/search`**: `q` (wajib), `per_page`.
+### Game dan statistik
 
-**`GET /api/games/top`**: `limit` (1 sampai 100, bawaan 10), `min_votes` (minimal jumlah ulasan, bawaan 1000).
+| Method | Path | Akses | Keterangan | Status |
+| --- | --- | --- | --- | --- |
+| GET | `/games` | publik | daftar. Filter: `genre`, `min_price`, `max_price`. Paging: `page`, `per_page` (1 sampai 100) | 200 |
+| GET | `/games/search?q=` | publik | cari nama game | 200 / 422 |
+| GET | `/games/top` | publik | peringkat rating. Opsi: `limit`, `min_votes` (bawaan 1000) | 200 |
+| GET | `/games/{appid}` | publik | detail satu game | 200 / 404 |
+| POST | `/games` | token + API key | tambah game | 201 / 401 / 422 |
+| PUT | `/games/{appid}` | token + API key | ubah game | 200 / 401 / 404 / 422 |
+| DELETE | `/games/{appid}` | token + API key | hapus game | 200 / 401 / 404 |
+| GET | `/stats/genre` | publik | jumlah game, harga dan rating rata-rata per genre | 200 |
+| GET | `/stats/year` | publik | jumlah game, harga dan rating rata-rata per tahun | 200 |
+| GET | `/monitoring?menit=60` | publik | ringkasan Latency, Traffic, Errors, Saturation, dan log terbaru (`menit` 1 sampai 1440) | 200 |
 
-**`POST /api/games`** (body JSON): `name`, `genres`, `price` wajib. Opsional: `release_date` (format `YYYY-MM-DD`), `developer`, `publisher`, `platforms`, `positive_ratings`, `negative_ratings`. Kolom `appid`, `release_year`, `is_free`, dan `positive_pct` dihitung otomatis.
+## Keamanan
 
-```json
-{
-  "name": "Game Belajar Saya",
-  "genres": "Indie;Casual",
-  "price": 4.99,
-  "release_date": "2026-10-12",
-  "positive_ratings": 80,
-  "negative_ratings": 20
-}
+| Lapisan | Cara kerja |
+| --- | --- |
+| JWT | Login menghasilkan token (berlaku 60 menit). Kirim sebagai header `Authorization: Bearer <token>`. |
+| API key | Operasi tulis (`POST`, `PUT`, `DELETE`) juga butuh header `X-API-KEY` yang sama dengan `API_KEY` di `.env`. |
+| Logout | Token dimasukkan ke blacklist sehingga langsung tidak berlaku. |
+| Validasi | Input yang salah ditolak dengan `422` dan pesan yang jelas. |
+| Basis data | Semua query lewat Eloquent (parameter terikat), aman dari SQL injection. |
+
+Tanpa token, endpoint yang dilindungi menjawab `401`. Tanpa atau dengan API key salah, penulisan data juga `401`.
+
+Contoh:
+
+```
+POST /api/auth/login
+{ "email": "kamu@mail.com", "password": "rahasia123" }
+
+POST /api/games
+Authorization: Bearer <token>
+X-API-KEY: <API_KEY dari .env>
 ```
 
-### Contoh respons galat
+## Halaman web
 
-`404` (game tidak ada):
-```json
-{"detail": "Game dengan appid 999999999 tidak ditemukan"}
-```
+Buka http://127.0.0.1:8000/web/ (server harus berjalan). Lima tab:
 
-`422` (data tidak valid):
-```json
-{"detail": "Validasi gagal", "errors": {"price": ["The price field must be at least 0."]}}
-```
+- **Daftar:** cari nama, filter genre dan harga, pagination.
+- **Top:** peringkat game terbaik (5, 10, atau 20).
+- **Statistik:** tabel per genre dan per tahun.
+- **Monitoring:** dashboard empat sinyal dengan grafik dan log request terbaru (lihat bagian Monitoring).
+- **Akun:** daftar, login, logout, tambah game, dan hapus game (tombol Hapus tampil setelah login).
 
-## Pengujian
+API key tidak tertanam di kode web. Kamu mengetiknya sendiri saat menambah atau menghapus game.
 
-Impor `postman/Steam_Games_API.postman_collection.json` ke Postman. Pastikan variabel koleksi `base_url` bernilai `http://127.0.0.1:8000/api` dan server sedang berjalan. Klik **Run** pada koleksi untuk menjalankan semua request sekaligus: 17 request, 40 tes otomatis, semuanya harus lulus. Urutan request di folder `3 Games - Tulis` jangan diubah karena `Ubah` dan `Hapus` memakai game yang dibuat oleh `Tambah game`.
+File: `public/web/index.html`, `style.css`, `app.js`.
+
+## Monitoring
+
+Setiap request ke API dicatat oleh middleware `MonitorRequests` ke tabel `request_logs` dan ke file `storage/logs/monitoring-TANGGAL.log` (level `info`, `warning` untuk 4xx, `error` untuk 5xx). Request ke `/api/monitoring` sendiri tidak dicatat.
+
+| Sinyal | Yang diukur |
+| --- | --- |
+| Latency | rata-rata, p95, dan terlama; juga per endpoint |
+| Traffic | jumlah request, request per menit, per method, per menit (grafik) |
+| Errors | jumlah dan persen 4xx dan 5xx, komposisi per status |
+| Saturation | memori PHP terhadap batas, request berjalan, ukuran database, jumlah log |
+
+Contoh: `GET /api/monitoring?menit=60`. Hasilnya JSON berisi `latency`, `traffic`, `errors`, `saturation`, dan `log_terbaru`.
+Di web, buka tab **Monitoring** (pembaruan otomatis tiap 5 detik). Beban CPU hanya tersedia di Linux dan macOS, di Windows bernilai `null`.
+
+## Pengujian di Postman
+
+1. Klik **Import**, pilih `postman/Steam_Games_API.postman_collection.json`.
+2. Buka **Variables** pada koleksi, lalu isi:
+   - `base_url` = `http://127.0.0.1:8000/api`
+   - `api_key` = nilai `API_KEY` di `.env`
+   - `token` dan `new_id` dibiarkan kosong, terisi otomatis oleh skrip.
+3. Klik kanan koleksi, pilih **Run collection**, jalankan berurutan.
+
+Hasil yang benar: **27 request, 62 tes, semuanya lulus**. Folder `Auth - Logout` sengaja berada paling akhir,
+karena Logout mencabut token yang dipakai folder lain.
+
+## Data dan proses cleaning
+
+Hasil cleaning sudah ada di `database/data/steam_clean.csv`. Skripnya di `cleaning/clean_data.py`
+(Python + pandas) dengan data mentah `cleaning/data/steam_raw.csv`. Mengulangnya opsional:
+`cd cleaning`, lalu `python clean_data.py`.
+
+1. Hapus duplikat berdasarkan `appid`.
+2. Rapikan spasi. `developer` dan `publisher` kosong diisi "Unknown".
+3. Seragamkan `release_date` ke `YYYY-MM-DD`, tambah `release_year`.
+4. Pecah `owners` menjadi `owners_min` dan `owners_max`.
+5. Tambah kolom turunan `positive_pct` dan `is_free`.
+6. Pilih 15 dari 18 kolom yang relevan.
+
+Mengembalikan data ke kondisi awal (menghapus semua perubahan): `php artisan games:import`.
 
 ## Struktur penting
 
-| File | Fungsi |
+| Lokasi | Isi |
 | --- | --- |
-| `routes/api.php` | Daftar endpoint |
-| `app/Http/Controllers/GameController.php` | Logika daftar, cari, top, detail, tambah, ubah, hapus |
-| `app/Http/Controllers/StatsController.php` | Logika statistik |
-| `app/Models/Game.php` | Model tabel `games` |
-| `app/Console/Commands/ImportGames.php` | Perintah `games:import` untuk mengisi tabel dari CSV |
-| `database/migrations/` | Rancangan tabel |
-| `database/data/steam_clean.csv` | Data hasil pembersihan |
-| `postman/` | Koleksi Postman beserta tes |
-| `CATATAN.md` | Catatan belajar pembuatan proyek ini |
-
-## Catatan
-
-Genre disimpan sebagai satu teks yang dipisah titik koma (`Action;Indie`), jadi pencocokan genre memakai pola khusus agar "Sport" tidak ikut cocok dengan "Sports". Statistik genre dihitung di PHP karena alasan yang sama.
+| `routes/api.php` | daftar URL API |
+| `app/Http/Controllers/` | `GameController`, `StatsController`, `AuthController`, `MonitoringController` |
+| `app/Http/Middleware/CheckApiKey.php` | pemeriksa header `X-API-KEY` |
+| `app/Http/Middleware/MonitorRequests.php` | pencatat setiap request (monitoring) |
+| `app/Http/Controllers/MonitoringController.php` | menghitung empat sinyal |
+| `app/Models/Game.php` | model tabel `games` |
+| `app/Models/RequestLog.php` | model tabel `request_logs` |
+| `app/Console/Commands/ImportGames.php` | perintah `games:import` |
+| `database/migrations/` | rancangan tabel |
+| `public/web/` | halaman web |
+| `postman/` | koleksi Postman |

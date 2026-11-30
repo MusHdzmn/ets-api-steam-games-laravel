@@ -3,7 +3,7 @@
 Proyek latihan ETS Pemrograman API. Dataset: *Steam Store Games (Clean dataset)* dari Kaggle (nikdavis).
 Tujuan: memahami fondasinya (HTTP, database, Laravel), bukan hanya membuatnya jadi.
 
-Cara memakai catatan ini: setiap selesai satu langkah, centang daftarnya, tulis hasilnya, lalu `git commit`.
+Cara memakai catatan ini: setiap selesai satu langkah, centang daftarnya dan tulis hasilnya. Setelah Git dipakai, tiap langkah di-`git commit` supaya riwayat commit jadi jurnal belajarmu.
 Riwayat commit jadi jurnal belajarmu.
 
 ## Lingkungan
@@ -215,6 +215,201 @@ Struktur koleksi `Steam Games API`:
 
 Hasil: [x] Runner: 17 request, **40 tes, 40 lulus, 0 gagal**.
 
+## Langkah 9: keamanan JWT
+
+Sampai Langkah 8 semua endpoint terbuka. Sekarang API dikunci dengan **JWT** (JSON Web Token): setelah login server memberi token, dan token itu dikirim di setiap request yang butuh izin.
+
+```
+composer require php-open-source-saver/jwt-auth
+php artisan vendor:publish --provider="PHPOpenSourceSaver\JWTAuth\Providers\LaravelServiceProvider"
+php artisan jwt:secret
+```
+
+- `jwt:secret` membuat kunci penanda tangan token dan menulisnya ke `.env` (`JWT_SECRET`). Kunci ini rahasia, tidak boleh masuk Git.
+- Di `config/auth.php` ditambah guard `api` dengan `driver => jwt`. *Guard* = cara Laravel mengenali "siapa yang sedang mengakses".
+- Model `User` mengimplementasikan `JWTSubject` (`getJWTIdentifier()` dan `getJWTCustomClaims()`).
+- Masa berlaku token **60 menit** (`JWT_TTL`). Setelah itu token ditolak dan harus login lagi atau `refresh`.
+- Sanctum (dipasang otomatis oleh `install:api`) tidak kita pakai. Yang dipakai JWT.
+
+Endpoint autentikasi (`AuthController`):
+
+| Method | URL | Fungsi | Status |
+| --- | --- | --- | --- |
+| POST | `/api/auth/register` | daftar akun | 201 / 422 |
+| POST | `/api/auth/login` | masuk, dapat token | 200 / 401 |
+| GET | `/api/auth/me` | data akun pemilik token | 200 / 401 |
+| POST | `/api/auth/refresh` | tukar token lama dengan yang baru | 200 / 401 |
+| POST | `/api/auth/logout` | cabut token | 200 / 401 |
+
+Aturan akses (`routes/api.php`):
+
+- **Publik:** `/`, register, login, semua `GET /games...` dan `GET /stats/...`.
+- **Wajib token** (`middleware auth:api`): `me`, `refresh`, `logout`, dan semua penulisan data.
+- Tanpa token, jawabannya `401` berbentuk JSON: `{"detail":"Tidak terautentikasi. Sertakan token JWT yang valid."}`. Ini diatur di `bootstrap/app.php` dengan menangkap `AuthenticationException`.
+- Login memakai pesan sama untuk email salah dan password salah: `Email atau password salah` (jangan memberi tahu penyerang mana yang benar).
+
+Hasil: [x] login mengembalikan `access_token`, `token_type: bearer`, `expires_in`. [x] `/auth/me` dengan token = 200, tanpa token = 401.
+
+## Langkah 10: API key dan logout
+
+JWT membuktikan **siapa** kamu. Untuk operasi yang mengubah data kita tambah lapisan kedua, **API key**: kunci kiriman header `X-API-KEY`. Jadi menulis data butuh **dua** syarat: token JWT yang sah dan API key yang benar.
+
+```
+php artisan make:middleware CheckApiKey
+```
+
+- `.env` diberi `API_KEY=...`, dibuat acak: `php -r "echo bin2hex(random_bytes(24));"`.
+- `config/services.php` membaca `'api_key' => env('API_KEY')`. Kode tidak boleh memanggil `env()` langsung di luar config, karena setelah `config:cache` nilainya jadi kosong.
+- `CheckApiKey` membandingkan header dengan nilai config memakai `hash_equals()` (perbandingan waktu-konstan, tahan serangan timing). Kalau salah: `401` dengan `{"detail":"API key tidak valid. Sertakan header X-API-KEY."}`.
+- Middleware didaftarkan sebagai alias `apikey` di `bootstrap/app.php`.
+- Route `POST`, `PUT`, `DELETE /games` ada di grup `auth:api` **dan** `apikey`.
+- Setelah mengubah `.env`: `php artisan config:clear`, lalu restart `php artisan serve`.
+
+**Logout** mencabut token sebelum masa berlakunya habis. Token dimasukkan ke *blacklist* (`auth('api')->logout()`), sehingga token yang sama langsung ditolak walau belum 60 menit.
+
+- Respons logout: `{"message":"Berhasil logout"}`.
+- Setelah logout, `/auth/me` dengan token lama = `401`. Harus login lagi untuk token baru.
+- JWT tidak punya "sesi" di server, jadi blacklist adalah satu-satunya cara mencabut token lebih awal.
+- Pembatasan percobaan login (`throttle:5,1` = 5 kali per menit) dipasang di route login untuk menahan tebak password. Cek aktif atau tidaknya dengan `php artisan route:list --path=api/auth/login -v`.
+
+Daftar lapisan keamanan:
+
+| Lapisan | Melindungi dari |
+| --- | --- |
+| JWT (`auth:api`) | akses tanpa identitas |
+| API key (`X-API-KEY`) | akun sah yang tidak berwenang menulis data |
+| Blacklist saat logout | token yang masih berlaku tapi sudah tidak dipakai |
+| Validasi (422) | data tidak masuk akal |
+| Parameter terikat Eloquent | SQL injection |
+| `hash_equals` | tebakan kunci lewat selisih waktu |
+| Throttle login | tebak password berulang |
+
+Hasil: [x] tanpa API key = 401, dengan key salah = 401, dengan token dan key benar = 201. [x] setelah logout token lama = 401.
+
+## Langkah 11: Postman diperbarui (25 request, 55 tes)
+
+Koleksi ditambah folder autentikasi dan tes keamanan.
+
+| Folder | Isi |
+| --- | --- |
+| 1 Info | Root |
+| Auth | Register, Login, Me, Me tanpa token (401) |
+| 2 Games - Baca | daftar, filter, detail, detail tidak ada, cari, cari tanpa q, top |
+| 3 Games - Tulis | tambah, tambah gagal, ubah, ubah gagal, ubah tidak ada, hapus, hapus tidak ada, plus tes tanpa API key (401) |
+| 4 Statistik | genre, tahun |
+| Auth - Logout (**paling akhir**) | Logout, Me setelah logout (401), Login ulang |
+
+- **Variabel koleksi:** `base_url`, `token`, `new_id`, `api_key`.
+- **Authorization:** di tingkat koleksi dipilih Bearer Token dengan nilai `{{token}}`, request lain memakai *Inherit auth from parent*.
+- **Skrip "After response" di Login:** menyimpan token ke variabel koleksi: `pm.collectionVariables.set('token', pm.response.json().access_token);`
+- **Skrip "Before request" di folder Games - Tulis:** menambah header `X-API-KEY` dari `{{api_key}}` (`pm.request.headers.upsert(...)`).
+- **Runner memakai "No Environment"**, jadi skrip harus memakai `pm.collectionVariables`, bukan `pm.environment`.
+- **Urutan folder penting.** Logout mencabut token. Kalau Logout berada di tengah, semua folder sesudahnya gagal 401. Karena itu trio Logout, Me setelah logout, Login ulang ditaruh di folder terakhir.
+
+Hasil: [x] Runner: **25 request, 55 tes, 55 lulus, 0 gagal**, total sekitar 6,0 detik, rata-rata 148 ms (statistik genre paling lambat, sekitar 1,4 detik).
+
+## Langkah 12: halaman web (frontend)
+
+Antarmuka web untuk API, dibuat dengan HTML, CSS, dan JavaScript biasa (tanpa framework), di `public/web/`:
+
+| File | Isi |
+| --- | --- |
+| `index.html` | kerangka halaman dan empat tab: Daftar, Top, Statistik, Akun |
+| `style.css` | tampilan tema gelap |
+| `app.js` | logika: memanggil API dengan `fetch`, lalu menampilkan hasilnya |
+
+- Alamat: `http://127.0.0.1:8000/web/` (folder `public/` disajikan langsung oleh server, tidak perlu route). Karena satu alamat dengan API (*same-origin*), tidak perlu mengatur CORS.
+- **Daftar:** pencarian nama (`/games/search`), filter genre dan harga (`/games`), pagination 12 kartu per halaman.
+- **Top:** peringkat dengan pilihan jumlah (5, 10, 20).
+- **Statistik:** dua tabel dari `/stats/genre` dan `/stats/year`.
+- **Akun:** register (lalu otomatis login), login, logout, tambah game, dan tombol hapus pada kartu (tampil hanya saat login).
+- `async/await` dengan `fetch` menunggu jawaban server tanpa membekukan halaman. Semua panggilan lewat satu fungsi `api()` yang menambah header `Accept: application/json` dan `Authorization: Bearer ...`.
+- **Keamanan di sisi web:**
+  - Teks dari database dibersihkan dengan fungsi `esc()` sebelum ditampilkan, supaya tidak dibaca sebagai HTML (*XSS*).
+  - Token disimpan di `sessionStorage` (hilang saat tab ditutup).
+  - **API key tidak ditulis di kode.** Pengguna mengetiknya sendiri saat tambah atau hapus. Kalau ditulis di JavaScript, semua pengunjung bisa membacanya lewat "View source" dan lapisan keamanannya sia-sia.
+  - Kotak `prompt()` bawaan browser tidak menyamarkan isinya, jadi jangan menampilkannya saat merekam atau mengambil tangkapan layar.
+- Tombol di menu tab bekerja dengan `data-tab`, dan satu pendengar klik di daftar kartu (*event delegation*) melayani semua tombol Hapus.
+
+Hasil uji manual: [x] daftar 27075 game, [x] pencarian "portal" = 17 game, [x] RPG $10 sampai $30 = 1021 game, [x] pencarian tak ada = "Tidak ada hasil.", [x] register email sudah ada ditolak, [x] login salah ditolak, [x] tambah game dengan key salah = 401, key benar = berhasil, [x] hapus game dengan key salah = 401, key benar = berhasil, [x] setelah logout tombol Hapus hilang, [x] total game kembali 27075.
+
+## Langkah 13: mencatat setiap request (tugas monitoring)
+
+Tugas: membuat sistem monitoring API yang memonitor dan mencatat (logging) **Latency, Traffic, Errors, Saturation** (*Four Golden Signals*). Dibangun di atas proyek yang sama, tanpa alat tambahan.
+
+| Sinyal | Artinya | Diukur dari |
+| --- | --- | --- |
+| Latency | Lama server menjawab | rata-rata, p95, dan terlama per endpoint |
+| Traffic | Banyaknya permintaan | request per menit, per endpoint, per method |
+| Errors | Permintaan yang gagal | jumlah dan persen 4xx dan 5xx |
+| Saturation | Seberapa penuh sumber daya | memori PHP, request berjalan, ukuran database |
+
+Perintah dan file:
+
+```
+php artisan make:migration create_request_logs_table
+php artisan make:model RequestLog
+php artisan make:middleware MonitorRequests
+php artisan migrate
+```
+
+- `database/migrations/..._create_request_logs_table.php`: tabel `request_logs` (`method`, `path`, `status`, `duration_ms`, `memory_kb`, `ip`, `created_at`).
+- `app/Models/RequestLog.php`: model tabel itu (`$timestamps = false`).
+- `app/Http/Middleware/MonitorRequests.php`: `handle()` mencatat waktu mulai dan menambah penghitung request berjalan. `terminate()` jalan **setelah jawaban terkirim**, jadi pencatatan tidak memperlambat respons. Selisih waktunya adalah latency.
+- `bootstrap/app.php`: `$middleware->api(append: [MonitorRequests::class]);` supaya semua route API tercatat.
+- Kolom `path` menyimpan pola route (`api/games/{appid}`), bukan angka aslinya, sehingga semua `/games/1`, `/games/2` dihitung satu endpoint.
+- Setiap request juga ditulis ke file `storage/logs/monitoring-TANGGAL.log` dengan level `info` (sukses), `warning` (4xx), atau `error` (5xx).
+- Pencatatan dibungkus `try/catch` agar kegagalan monitoring tidak ikut menjatuhkan API. Endpoint `/api/monitoring` sendiri tidak dicatat.
+
+Hasil: [x] migrate berhasil, [x] tiga request uji menghasilkan 3 baris di `request_logs`.
+
+## Langkah 14: endpoint `/api/monitoring`
+
+`MonitoringController` membaca tabel log dan menghitung keempat sinyal untuk N menit terakhir.
+
+```
+GET /api/monitoring?menit=60
+```
+
+- Parameter `menit` dibatasi 1 sampai 1440, jadi input aneh (`menit=999999`) dipotong ke 1440.
+- Waktu memakai `NOW()` milik database supaya sama dengan kolom `created_at` (menghindari selisih zona waktu antara PHP dan MySQL).
+- **p95:** urutkan semua durasi, ambil nilai pada posisi 95%. Artinya 95% request lebih cepat dari nilai itu. Rata-rata bisa menyembunyikan request yang lambat, p95 tidak.
+- **Saturation di Windows:** `sys_getloadavg()` (beban CPU) tidak tersedia, jadi bernilai `null`. Saturation diukur lewat memori PHP, request berjalan, dan ukuran database (`information_schema`).
+- `request_berjalan` hampir selalu 0 atau 1 karena `php artisan serve` melayani satu request sekali jalan.
+- Respons juga memuat `log_terbaru` (15 request terakhir).
+- Route publik (seperti `/stats`), ditambahkan di `routes/api.php`. Bisa dikunci dengan memindahkannya ke grup `auth:api`.
+
+Temuan dari data: `GET /stats/genre` rata-rata sekitar 1,5 detik, jauh lebih lambat dari endpoint lain (puluhan milidetik). Request pertama setelah server menyala juga lambat (sekitar 3,4 detik) karena masih "dingin".
+
+Hasil: [x] JSON berisi `latency`, `traffic`, `errors`, `saturation`, `log_terbaru`.
+
+## Langkah 15: tab Monitoring di web
+
+Tab kelima di `public/web/` (`index.html`, `app.js`, `style.css`), memanggil `/api/monitoring` lewat fungsi `api()` yang sama. Grafik dibuat sendiri dengan SVG dan CSS (tanpa library), sehingga jalan tanpa internet.
+
+- Empat kartu ringkas (Latency, Traffic, Errors, Saturation) dengan warna status: kuning kalau p95 di atas 500 ms atau ada 4xx, merah kalau ada 5xx.
+- Grafik batang traffic per menit (bagian merah = error) dengan garis kuning latency rata-rata.
+- Batang horizontal latency per endpoint (garis putih = p95).
+- Donat komposisi status (2xx, 4xx, 5xx) dengan persen sukses.
+- Bar memori terhadap batas PHP (`memory_limit` = 128M), plus request berjalan, ukuran database, jumlah log.
+- Tabel **Log request terbaru** dengan lencana status berwarna.
+- Tabel rincian data mentah (dilipat).
+- Pilihan jendela waktu (15 menit, 1 jam, 24 jam) dan pembaruan otomatis tiap 5 detik. Pembaruan hanya berjalan selama tab Monitoring terbuka (`setInterval` dihentikan saat pindah tab).
+- Semua teks dari server tetap lewat `esc()`.
+
+Hasil: [x] keempat sinyal dan grafik tampil, [x] angka naik saat tab lain dibuka, [x] login salah tercatat sebagai 401.
+
+## Langkah 16: tes monitoring di Postman
+
+Folder baru `Monitoring` (di atas `Auth - Logout`), Authorization **No Auth**:
+
+| Request | Tes |
+| --- | --- |
+| Monitoring ringkasan (`GET {{base_url}}/monitoring?menit=60`) | status 200, ada empat sinyal, latency punya `rata_ms`, `p95_ms`, `per_endpoint`, traffic minimal 1 request, errors punya persen, saturation punya memori dan ukuran database |
+| Monitoring jendela dibatasi (`GET {{base_url}}/monitoring?menit=999999`) | status 200, `jendela_menit` = 1440 |
+
+Hasil: [ ] Runner: 27 request, 62 tes (isi setelah dijalankan).
+
 ## Masalah yang pernah muncul
 
 | Gejala | Penyebab | Solusi |
@@ -232,6 +427,17 @@ Hasil: [x] Runner: 17 request, **40 tes, 40 lulus, 0 gagal**.
 | Postman: tidak ada "Pre-request" | Namanya "Before" / "After" di versi baru | Pakai tab Scripts, Before untuk pre-request |
 | `git rebase -i` macet menunggu editor | Tab `git-rebase-todo` belum ditutup / tidak muncul | Batalkan (`git rebase --abort`), pakai `git filter-branch --msg-filter` untuk menulis ulang pesan commit |
 | Pesan commit tidak enak dibaca | Awalan "Langkah N:" terlalu seragam | `git filter-branch -f --msg-filter "sed -E 's/^Langkah [0-9a-z-]+: //'" -- main`, lalu `git push --force-with-lease origin main` |
+| Runner Postman: 14 dari 55 tes gagal setelah menambah Logout | Logout di tengah koleksi mencabut token, folder sesudahnya jadi 401 | Pindahkan Logout, Me setelah logout, Login ulang ke folder terakhir |
+| Runner: "Login ulang" gagal | Isi email atau password salah (request dibuat manual) | Buat dengan Duplicate dari request Login |
+| Runner: Detail game gagal | URL memakai appid yang tidak ada (`/games/1069466`) | Pakai appid yang pasti ada: `{{base_url}}/games/10` |
+| Skrip Postman tidak mengisi token di Runner | Skrip memakai `pm.environment`, padahal Runner "No Environment" | Pakai `pm.collectionVariables` |
+| API key terlihat di tangkapan layar atau chat | Nilai asli ditampilkan | Buat key baru, isi `.env`, `php artisan config:clear`, restart server, ganti `api_key` di Postman |
+| Web: form login, register, dan akun tampil bersamaan | Aturan CSS `form { display: flex }` mengalahkan atribut `hidden` | Tambah `[hidden] { display: none !important; }` di baris paling akhir `style.css` |
+| Web: form register menyamping 4 kolom | `#form-register` belum masuk aturan lebar 420px | Tambahkan `#form-register` ke selektor `max-width` dan `width: 100%` |
+| Web: pesan error validasi berbahasa Inggris ("The email has already been taken") | Pesan bawaan Laravel | Bisa diterjemahkan lewat pesan validasi kustom (opsional) |
+| Monitoring: p95 dan "Terlama" besar di `GET /games` padahal endpoint sederhana | Request pertama setelah server menyala "dingin" (PHP dan koneksi database belum siap) | Wajar. Kirim beberapa request lagi, rata-rata akan turun |
+| Monitoring: `beban_cpu` bernilai `null` | `sys_getloadavg()` tidak ada di Windows | Dibiarkan `null`, saturation memakai memori, request berjalan, dan ukuran database |
+| Monitoring: window waktu salah karena beda zona waktu PHP dan MySQL | `created_at` diisi jam MySQL, `now()` Laravel jam PHP (UTC) | Query memakai `NOW()` milik database |
 
 Pencegahan: selalu klik **Stop** pada MySQL dan Apache di XAMPP sebelum menutup XAMPP atau mematikan komputer.
 
@@ -257,6 +463,25 @@ Pencegahan: selalu klik **Stop** pada MySQL dan Apache di XAMPP sebelum menutup 
 | Index | "Daftar isi" pada kolom agar pencarian cepat |
 | Collection / Folder / Variable (Postman) | Wadah request / pengelompokan / nilai yang dipakai ulang |
 | Runner | Menjalankan seluruh koleksi sekaligus dan merekap tes |
+| JWT | Token bertanda tangan yang dibawa client untuk membuktikan identitasnya |
+| Bearer token | Cara mengirim token: header `Authorization: Bearer <token>` |
+| Guard | Cara Laravel mengenali pengguna (di sini `api` dengan driver JWT) |
+| Middleware | Pemeriksa yang berjalan sebelum controller (`auth:api`, `apikey`) |
+| Blacklist | Daftar token yang dicabut sehingga ditolak walau belum kedaluwarsa |
+| API key | Kunci rahasia di header `X-API-KEY`, lapisan kedua untuk penulisan data |
+| 401 | Tidak terautentikasi: token atau API key tidak ada atau tidak valid |
+| Throttle | Pembatas jumlah request per menit |
+| `fetch` | Fungsi JavaScript untuk memanggil API dari browser |
+| Same-origin | Halaman dan API di alamat yang sama, tidak butuh CORS |
+| XSS | Penyusupan skrip lewat teks yang ditampilkan mentah sebagai HTML |
+| `sessionStorage` | Penyimpanan browser yang hilang saat tab ditutup |
+| Four Golden Signals | Empat ukuran utama kesehatan layanan: Latency, Traffic, Errors, Saturation |
+| Latency | Lama server menjawab satu request (ms) |
+| p95 | Nilai yang 95% request-nya lebih cepat dari itu; menangkap request lambat yang tersembunyi di rata-rata |
+| Traffic | Jumlah request per satuan waktu |
+| Saturation | Seberapa penuh sumber daya (memori, request berjalan, penyimpanan) |
+| Logging | Mencatat kejadian (di sini ke tabel `request_logs` dan file `.log`) |
+| Terminable middleware | Middleware dengan `terminate()` yang jalan setelah respons terkirim |
 
 ## Rencana langkah berikutnya
 
@@ -266,4 +491,11 @@ Pencegahan: selalu klik **Stop** pada MySQL dan Apache di XAMPP sebelum menutup 
 - [x] Langkah 6: impor data dari CSV
 - [x] Langkah 7: route dan controller, endpoint demi endpoint
 - [x] Langkah 8: tes otomatis dan Runner di Postman
-- [ ] Langkah 9: ekspor koleksi Postman ke repo, tulis README, uji clone bersih
+- [x] Langkah 9: keamanan JWT
+- [x] Langkah 10: API key dan logout
+- [x] Langkah 11: Postman diperbarui (25 request, 55 tes)
+- [x] Langkah 12: halaman web (frontend)
+- [x] Langkah 13: mencatat setiap request (migration, model, middleware)
+- [x] Langkah 14: endpoint `/api/monitoring` (empat sinyal)
+- [x] Langkah 15: tab Monitoring di web (grafik dan log)
+- [ ] Langkah 16: tes Postman monitoring (27 request, 62 tes)
