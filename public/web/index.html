@@ -13,6 +13,7 @@
             <button data-tab="daftar" class="active">Daftar</button>
             <button data-tab="top">Top</button>
             <button data-tab="statistik">Statistik</button>
+            <button data-tab="monitoring">Monitoring</button>
             <button data-tab="akun">Akun</button>
         </nav>
     </header>
@@ -57,7 +58,73 @@
             <table id="tabel-tahun"></table>
         </section>
 
-        <!-- Tab 4: akun -->
+        <!-- Tab 4: monitoring (Four Golden Signals) -->
+        <section id="monitoring" class="tab">
+            <div class="bar-monitor">
+                <label>Jendela waktu
+                    <select id="m-menit">
+                        <option value="15">15 menit</option>
+                        <option value="60" selected>1 jam</option>
+                        <option value="1440">24 jam</option>
+                    </select>
+                </label>
+                <label class="centang">
+                    <input type="checkbox" id="m-auto" checked>
+                    Perbarui otomatis (5 detik)
+                </label>
+                <button id="m-muat">Muat ulang</button>
+                <span id="m-waktu" class="meta"></span>
+            </div>
+            <p id="m-pesan" class="pesan"></p>
+
+            <div class="sinyal">
+                <div class="panel" id="m-latency"></div>
+                <div class="panel" id="m-traffic"></div>
+                <div class="panel" id="m-errors"></div>
+                <div class="panel" id="m-saturation"></div>
+            </div>
+
+            <div class="chart-grid">
+                <div class="kotak lebar">
+                    <h2>Traffic per menit</h2>
+                    <div id="c-traffic"></div>
+                </div>
+                <div class="kotak">
+                    <h2>Latency per endpoint</h2>
+                    <div id="c-latency"></div>
+                </div>
+                <div class="kotak">
+                    <h2>Komposisi status</h2>
+                    <div id="c-status"></div>
+                </div>
+                <div class="kotak lebar">
+                    <h2>Saturation</h2>
+                    <div id="c-saturation"></div>
+                </div>
+                <div class="kotak lebar">
+                    <h2>Log request terbaru</h2>
+                    <table id="m-tabel-log"></table>
+                </div>
+            </div>
+
+            <details class="rincian">
+                <summary>Tabel rincian (data mentah)</summary>
+
+                <h2>Latency per endpoint</h2>
+                <table id="m-tabel-endpoint"></table>
+
+                <h2>Traffic per menit</h2>
+                <table id="m-tabel-menit"></table>
+
+                <h2>Errors per status</h2>
+                <table id="m-tabel-status"></table>
+
+                <h2>Saturation</h2>
+                <table id="m-tabel-saturation"></table>
+            </details>
+        </section>
+
+        <!-- Tab 5: akun -->
         <section id="akun" class="tab">
             <form id="form-login">
                 <h2>Login</h2>

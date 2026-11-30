@@ -44,7 +44,11 @@ document.querySelectorAll('nav button').forEach((btn) => {
 
         if (btn.dataset.tab === 'top') muatTop();
         if (btn.dataset.tab === 'statistik') muatStatistik();
+        if (btn.dataset.tab === 'monitoring') muatMonitoring();
         if (btn.dataset.tab === 'akun') muatAkun();
+
+        // Pembaruan otomatis hanya berjalan selama tab Monitoring terbuka
+        aturMonitor(btn.dataset.tab === 'monitoring');
     });
 });
 
@@ -183,6 +187,267 @@ async function muatStatistik() {
         ['release_year', 'total_games', 'avg_price', 'avg_positive_pct'],
         baris(t.data));
 }
+
+// ---------- Tab Monitoring (Four Golden Signals) ----------
+let timerMonitor = null;
+
+const angka = (n) => Number(n).toLocaleString('id-ID');
+const ms = (n) => angka(n) + ' ms';
+const KOSONG = '<p class="kosong">Belum ada data. Coba buka tab lain dulu.</p>';
+
+// Satu kartu sinyal: judul, angka utama, beberapa baris rincian, dan warna status
+function isiPanel(judul, utama, rincian, nada = '') {
+    const daftar = rincian
+        .map(([label, nilai]) => `<li><span>${esc(label)}</span><strong>${esc(nilai)}</strong></li>`)
+        .join('');
+    return `
+        <h3>${esc(judul)}</h3>
+        <div class="angka ${nada}">${esc(utama)}</div>
+        <ul>${daftar}</ul>`;
+}
+
+// Grafik batang traffic per menit (SVG). Bagian merah = request yang error.
+// Garis kuning = rata-rata latency per menit (skala sendiri).
+function grafikTraffic(data) {
+    if (!data.length) return KOSONG;
+
+    const W = 600, H = 200, kiri = 34, atas = 10, bawah = 24;
+    const tinggi = H - atas - bawah;
+    const slot = (W - kiri - 6) / data.length;
+    const lebar = Math.min(slot * 0.7, 36);
+    const maks = Math.max(...data.map((d) => Number(d.jumlah)), 1);
+    const langkah = Math.ceil(data.length / 10);
+
+    let isi = '';
+
+    // Garis bantu dan angka sumbu Y
+    [0, 0.5, 1].forEach((f) => {
+        const y = atas + tinggi - f * tinggi;
+        isi += `<line class="gr" x1="${kiri}" x2="${W - 6}" y1="${y}" y2="${y}"/>`
+             + `<text class="sb" x="${kiri - 6}" y="${y + 4}" text-anchor="end">${Math.round(maks * f)}</text>`;
+    });
+
+    // Batang request dan error
+    data.forEach((d, i) => {
+        const x = kiri + slot * i + (slot - lebar) / 2;
+        const h = (Number(d.jumlah) / maks) * tinggi;
+        const he = (Number(d.error) / maks) * tinggi;
+
+        isi += `<g><title>${esc(d.menit)} - ${esc(d.jumlah)} request, ${esc(d.error)} error, rata-rata ${esc(d.rata_ms)} ms</title>`
+             + `<rect class="bar" x="${x}" y="${atas + tinggi - h}" width="${lebar}" height="${h}" rx="2"/>`
+             + (he > 0 ? `<rect class="bar-err" x="${x}" y="${atas + tinggi - he}" width="${lebar}" height="${he}" rx="2"/>` : '')
+             + '</g>';
+
+        if (i % langkah === 0) {
+            isi += `<text class="sb" x="${x + lebar / 2}" y="${H - 6}" text-anchor="middle">${esc(d.menit)}</text>`;
+        }
+    });
+
+    // Garis latency rata-rata per menit
+    const maksMs = Math.max(...data.map((d) => Number(d.rata_ms)), 1);
+    const titik = data.map((d, i) => {
+        const x = kiri + slot * i + slot / 2;
+        const y = atas + tinggi - (Number(d.rata_ms) / maksMs) * tinggi;
+        return `${x},${y}`;
+    });
+    isi += `<polyline class="garis-ms" points="${titik.join(' ')}"/>`;
+    data.forEach((d, i) => {
+        const [x, y] = titik[i].split(',');
+        isi += `<circle class="titik-ms" cx="${x}" cy="${y}" r="3"><title>${esc(d.menit)} - rata-rata ${esc(d.rata_ms)} ms</title></circle>`;
+    });
+
+    return `<svg viewBox="0 0 ${W} ${H}" class="svg" role="img" aria-label="Grafik traffic per menit">${isi}</svg>
+        <p class="legenda"><i class="k biru"></i> Request <i class="k merah"></i> Error
+            <i class="k kuning"></i> Latency rata-rata (puncak ${ms(maksMs)})</p>`;
+}
+
+// Batang horizontal: panjang = rata-rata, garis putih = p95
+function grafikLatency(data) {
+    if (!data.length) return KOSONG;
+
+    const maks = Math.max(...data.map((d) => Number(d.p95_ms)), 1);
+
+    const baris = data.map((d) => {
+        const rata = Number(d.rata_ms);
+        const p95 = Number(d.p95_ms);
+        const nada = p95 > 500 ? 'bahaya' : (p95 > 200 ? 'waspada' : '');
+        const nama = String(d.endpoint).replace('api/', '');
+
+        return `<div class="hbar" title="${esc(d.endpoint)} - p95 ${esc(p95)} ms">
+            <div class="hl">${esc(nama)}</div>
+            <div class="trek">
+                <div class="isi ${nada}" style="width:${(rata / maks) * 100}%"></div>
+                <div class="p95" style="left:${(p95 / maks) * 100}%"></div>
+            </div>
+            <div class="hv">${ms(rata)}</div>
+        </div>`;
+    }).join('');
+
+    return baris + `<p class="legenda"><i class="k hijau"></i> Rata-rata <i class="k garis"></i> p95</p>`;
+}
+
+// Donat komposisi status HTTP (2xx, 3xx, 4xx, 5xx)
+function grafikStatus(perStatus) {
+    const kel = { 2: 0, 3: 0, 4: 0, 5: 0 };
+    Object.entries(perStatus).forEach(([s, n]) => {
+        const k = Math.floor(Number(s) / 100);
+        kel[k] = (kel[k] || 0) + Number(n);
+    });
+
+    const total = Object.values(kel).reduce((a, b) => a + b, 0);
+    if (!total) return KOSONG;
+
+    const warna = { 2: '#6fcf97', 3: '#6ea8ff', 4: '#f2c94c', 5: '#ff6b6b' };
+    const nama = { 2: '2xx berhasil', 3: '3xx alihan', 4: '4xx salah klien', 5: '5xx salah server' };
+
+    let dari = 0;
+    const potong = [];
+    const legenda = [];
+
+    [2, 3, 4, 5].forEach((k) => {
+        if (!kel[k]) return;
+        const sampai = dari + (kel[k] / total) * 100;
+        potong.push(`${warna[k]} ${dari}% ${sampai}%`);
+        dari = sampai;
+        legenda.push(`<li><i class="k" style="background:${warna[k]}"></i> ${nama[k]} <strong>${angka(kel[k])}</strong></li>`);
+    });
+
+    const sukses = Math.round((kel[2] / total) * 1000) / 10;
+
+    return `<div class="donat-wrap">
+        <div class="donat" style="background:conic-gradient(${potong.join(',')})">
+            <span>${angka(sukses)}%<small>sukses</small></span>
+        </div>
+        <ul class="lg">${legenda.join('')}</ul>
+    </div>`;
+}
+
+// Bar memori terhadap batas PHP, plus angka request berjalan dan ukuran database
+function grafikSaturation(sat) {
+    const batas = /^(\d+)M$/i.test(sat.batas_memori_php) ? parseInt(sat.batas_memori_php) : null;
+
+    const bar = (label, mb) => {
+        const persen = batas ? (mb / batas) * 100 : 0;
+        const nada = persen > 70 ? 'bahaya' : (persen > 40 ? 'waspada' : '');
+        const teks = batas ? `${angka(mb)} MB dari ${batas} MB (${angka(Math.round(persen))}%)` : `${angka(mb)} MB`;
+        return `<div class="prog">
+            <div class="pl"><span>${label}</span><strong>${teks}</strong></div>
+            <div class="trek"><div class="isi ${nada}" style="width:${Math.min(persen, 100)}%"></div></div>
+        </div>`;
+    };
+
+    return bar('Memori puncak per request', sat.memori_maks_mb)
+        + bar('Memori rata-rata per request', sat.memori_rata_mb)
+        + bar('Memori proses PHP', sat.memori_proses_mb)
+        + `<div class="chip-baris">
+            <span class="chip">Request berjalan <strong>${angka(sat.request_berjalan)}</strong></span>
+            <span class="chip">Database <strong>${angka(sat.ukuran_database_mb)} MB</strong></span>
+            <span class="chip">Log tersimpan <strong>${angka(sat.baris_log_tersimpan)}</strong></span>
+            <span class="chip">CPU <strong>${sat.beban_cpu ? sat.beban_cpu.join(' / ') : 'tidak tersedia (Windows)'}</strong></span>
+        </div>`;
+}
+
+async function muatMonitoring() {
+    const r = await api('/monitoring?menit=' + $('m-menit').value);
+
+    if (!r.ok) {
+        $('m-pesan').textContent = 'Gagal memuat monitoring (status ' + r.status + ').';
+        return;
+    }
+    $('m-pesan').textContent = '';
+
+    const d = r.data;
+    const lat = d.latency;
+    const tra = d.traffic;
+    const err = d.errors;
+    const sat = d.saturation;
+
+    $('m-waktu').textContent = 'Diperbarui ' + new Date().toLocaleTimeString('id-ID');
+
+    // Kartu ringkas. Latency kuning kalau p95 > 500 ms
+    $('m-latency').innerHTML = isiPanel(
+        'Latency', ms(lat.rata_ms) + ' rata-rata',
+        [['p95', ms(lat.p95_ms)], ['Terlama', ms(lat.maks_ms)]],
+        lat.p95_ms > 500 ? 'waspada' : '');
+
+    const metode = Object.entries(tra.per_method).map(([m, n]) => `${m} ${n}`).join(', ') || '-';
+    $('m-traffic').innerHTML = isiPanel(
+        'Traffic', angka(tra.total_request) + ' request',
+        [['Per menit', angka(tra.request_per_menit)], ['Method', metode]]);
+
+    $('m-errors').innerHTML = isiPanel(
+        'Errors', angka(err.persen_error) + '% error',
+        [['4xx (salah klien)', angka(err.error_4xx)], ['5xx (salah server)', angka(err.error_5xx)]],
+        err.error_5xx > 0 ? 'bahaya' : (err.error_4xx > 0 ? 'waspada' : ''));
+
+    const batas = /^(\d+)M$/i.test(sat.batas_memori_php) ? parseInt(sat.batas_memori_php) : null;
+    const persenMemori = batas ? (sat.memori_maks_mb / batas) * 100 : 0;
+    $('m-saturation').innerHTML = isiPanel(
+        'Saturation', angka(sat.memori_maks_mb) + ' MB memori',
+        [['Batas PHP', sat.batas_memori_php], ['Sedang berjalan', angka(sat.request_berjalan)]],
+        persenMemori > 70 ? 'waspada' : '');
+
+    // Grafik
+    $('c-traffic').innerHTML = grafikTraffic(tra.per_menit);
+    $('c-latency').innerHTML = grafikLatency(tra.total_request ? lat.per_endpoint : []);
+    $('c-status').innerHTML = grafikStatus(err.per_status);
+    $('c-saturation').innerHTML = grafikSaturation(sat);
+
+    // Log request terbaru (diambil dari tabel request_logs)
+    $('m-tabel-log').innerHTML =
+        '<tr><th>Waktu</th><th>Method</th><th>Endpoint</th><th>Status</th><th>Durasi</th></tr>'
+        + (d.log_terbaru || []).map((l) => `
+            <tr>
+                <td>${esc(String(l.created_at).slice(11))}</td>
+                <td>${esc(l.method)}</td>
+                <td>${esc(l.path)}</td>
+                <td><span class="st s${Math.floor(l.status / 100)}">${esc(l.status)}</span></td>
+                <td>${ms(l.duration_ms)}</td>
+            </tr>`).join('');
+
+    // Tabel rincian (dilipat)
+    tabel($('m-tabel-endpoint'),
+        ['Endpoint', 'Jumlah', 'Rata-rata (ms)', 'p95 (ms)', 'Terlama (ms)', 'Error'],
+        ['endpoint', 'jumlah', 'rata_ms', 'p95_ms', 'maks_ms', 'error'],
+        tra.total_request ? lat.per_endpoint : []);
+
+    tabel($('m-tabel-menit'),
+        ['Menit', 'Request', 'Rata-rata (ms)', 'Error'],
+        ['menit', 'jumlah', 'rata_ms', 'error'],
+        tra.per_menit);
+
+    tabel($('m-tabel-status'),
+        ['Status', 'Jumlah'],
+        ['status', 'jumlah'],
+        Object.entries(err.per_status).map(([status, jumlah]) => ({ status, jumlah })));
+
+    tabel($('m-tabel-saturation'),
+        ['Ukuran', 'Nilai'],
+        ['nama', 'nilai'],
+        [
+            { nama: 'Memori rata-rata per request', nilai: sat.memori_rata_mb + ' MB' },
+            { nama: 'Memori puncak per request', nilai: sat.memori_maks_mb + ' MB' },
+            { nama: 'Memori proses PHP', nilai: sat.memori_proses_mb + ' MB' },
+            { nama: 'Batas memori PHP', nilai: sat.batas_memori_php },
+            { nama: 'Request sedang berjalan', nilai: sat.request_berjalan },
+            { nama: 'Ukuran database', nilai: sat.ukuran_database_mb + ' MB' },
+            { nama: 'Baris log tersimpan', nilai: angka(sat.baris_log_tersimpan) },
+            { nama: 'Beban CPU', nilai: sat.beban_cpu ? sat.beban_cpu.join(' / ') : 'tidak tersedia (Windows)' },
+        ]);
+}
+
+// Nyalakan atau matikan pembaruan otomatis
+function aturMonitor(aktif) {
+    clearInterval(timerMonitor);
+    timerMonitor = null;
+    if (aktif && $('m-auto').checked) {
+        timerMonitor = setInterval(muatMonitoring, 5000);
+    }
+}
+
+$('m-muat').addEventListener('click', muatMonitoring);
+$('m-menit').addEventListener('change', muatMonitoring);
+$('m-auto').addEventListener('change', () => aturMonitor(true));
 
 // ---------- Tab Akun ----------
 // user = null  -> tampilkan form login (atau register kalau sedang dipilih)
