@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\GameController;
 use App\Http\Controllers\StatsController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\MonitoringController;
 
 Route::get('/', fn () => response()->json(['message' => 'Steam Store Games API']));
 
@@ -18,6 +19,7 @@ Route::get('/games/top', [GameController::class, 'top']);
 Route::get('/games/{appid}', [GameController::class, 'show'])->whereNumber('appid');
 Route::get('/stats/genre', [StatsController::class, 'genre']);
 Route::get('/stats/year', [StatsController::class, 'year']);
+Route::get('/monitoring', [MonitoringController::class, 'index']);
 
 // Perlu token JWT
 Route::middleware('auth:api')->group(function () {

@@ -17,6 +17,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'apikey' => \App\Http\Middleware\CheckApiKey::class,
         ]);
+
+        // Monitoring: catat latency, traffic, error, dan saturation tiap request API
+        $middleware->api(append: [
+            \App\Http\Middleware\MonitorRequests::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (AuthenticationException $e, Request $request) {
