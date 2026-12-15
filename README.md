@@ -1,102 +1,129 @@
-# Steam Store Games API
+<div align="center">
 
-REST API dan halaman web untuk dataset Kaggle *Steam Store Games (Clean dataset)* oleh nikdavis
-(27.075 game, data Mei 2019). Dibuat dengan Laravel 12 dan MySQL, diuji dengan Postman.
+# 🎮 Steam Store Games API
 
-Proyek untuk ETS Pemrograman API. Catatan proses belajarnya ada di [`CATATAN.md`](CATATAN.md).
+REST API dan dashboard web untuk **27.075 game Steam**, lengkap dengan keamanan JWT dan monitoring *Four Golden Signals*.
 
-## Fitur
+![Laravel](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)
+![PHP](https://img.shields.io/badge/PHP-8.2+-777BB4?logo=php&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-MariaDB-4479A1?logo=mysql&logoColor=white)
+![Postman](https://img.shields.io/badge/Postman-63%20tes%20lulus-FF6C37?logo=postman&logoColor=white)
+![Auth](https://img.shields.io/badge/Auth-JWT%20%2B%20API%20Key-2f6bff)
 
-- CRUD game: daftar dengan filter dan pagination, pencarian nama, peringkat, detail, tambah, ubah, hapus.
-- Statistik per genre dan per tahun rilis.
-- Keamanan berlapis: login **JWT**, **API key** untuk menulis data, logout dengan blacklist token.
-- **Monitoring** *Four Golden Signals* (Latency, Traffic, Errors, Saturation): setiap request dicatat ke database dan file log, ditampilkan sebagai dashboard di web dan endpoint JSON.
-- Halaman web (HTML, CSS, JavaScript biasa) di `/web/` untuk memakai API tanpa Postman.
-- Koleksi Postman: 27 request, 62 tes otomatis.
+[Fitur](#-fitur) · [Mulai cepat](#-mulai-cepat) · [Endpoint](#-endpoint) · [Keamanan](#-keamanan) · [Monitoring](#-monitoring) · [Postman](#-pengujian-di-postman)
 
-## Yang dibutuhkan
+</div>
 
-- XAMPP (MySQL) atau MySQL/MariaDB lain
-- PHP 8.2 atau lebih baru dan Composer
-- Git
-- Postman (untuk pengujian)
+---
 
-Cek di terminal: `php -v` dan `composer -V`.
+Proyek Pemrograman API (ETS dan UAS) dengan dataset Kaggle
+[*Steam Store Games (Clean dataset)*](https://www.kaggle.com/datasets/nikdavis/steam-store-games) oleh nikdavis (data Mei 2019).
+Catatan proses belajar ada di [`CATATAN.md`](CATATAN.md).
 
-## Pemasangan
+## ✨ Fitur
 
-1. Jalankan **MySQL** di XAMPP Control Panel.
-2. Buat database di phpMyAdmin (tab SQL):
+| | Fitur | Keterangan |
+| --- | --- | --- |
+| 📚 | **CRUD game** | Daftar dengan filter dan pagination, cari nama, peringkat, detail, tambah, ubah, hapus |
+| 📊 | **Statistik** | Jumlah game, harga, dan rating rata-rata per genre dan per tahun |
+| 🔐 | **Keamanan berlapis** | Login JWT, API key untuk menulis data, logout dengan blacklist token |
+| 📈 | **Monitoring** | Latency, Traffic, Errors, Saturation: dicatat ke database dan file log |
+| 🖥️ | **Dashboard web** | HTML, CSS, dan JavaScript biasa di `/web/`, tanpa perlu Postman |
+| ✅ | **Pengujian** | Koleksi Postman: 27 request, 63 tes otomatis |
 
-   ```sql
-   CREATE DATABASE steam_learn CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-   ```
+## 🚀 Mulai cepat
 
-3. Unduh proyek dan pasang library:
+**Yang dibutuhkan:** XAMPP (MySQL) atau MySQL/MariaDB lain, PHP 8.2+, Composer, Git, dan Postman untuk pengujian.
+Cek versi: `php -v` dan `composer -V`.
 
-   ```
-   git clone https://github.com/MusHdzmn/ets-api-steam-games-laravel.git
-   cd ets-api-steam-games-laravel
-   composer install
-   ```
+**1. Jalankan MySQL** di XAMPP Control Panel, lalu buat database di phpMyAdmin (tab SQL):
 
-4. Siapkan file pengaturan:
+```sql
+CREATE DATABASE steam_learn CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
 
-   ```
-   copy .env.example .env
-   php artisan key:generate
-   php artisan jwt:secret
-   ```
+**2. Unduh proyek dan pasang library:**
 
-   (Di Linux atau macOS pakai `cp` sebagai ganti `copy`.)
+```
+git clone https://github.com/MusHdzmn/ets-api-steam-games-laravel.git
+cd ets-api-steam-games-laravel
+composer install
+```
 
-5. Buka `.env`, lalu atur database dan API key:
+**3. Siapkan pengaturan:**
 
-   ```
-   DB_CONNECTION=mysql
-   DB_HOST=127.0.0.1
-   DB_PORT=3306
-   DB_DATABASE=steam_learn
-   DB_USERNAME=root
-   DB_PASSWORD=
+```
+copy .env.example .env
+php artisan key:generate
+php artisan jwt:secret
+```
 
-   API_KEY=isi_dengan_kunci_acak_buatanmu
-   ```
+> Di Linux atau macOS pakai `cp` sebagai ganti `copy`.
 
-   Membuat API key acak:
+**4. Isi `.env`:**
 
-   ```
-   php -r "echo bin2hex(random_bytes(24));"
-   ```
+```
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=steam_learn
+DB_USERNAME=root
+DB_PASSWORD=
 
-   `JWT_SECRET` sudah terisi otomatis oleh `php artisan jwt:secret`.
-   **Jangan** mengunggah `.env` ke Git. File itu sudah masuk `.gitignore`.
+API_KEY=isi_dengan_kunci_acak_buatanmu
+```
 
-6. Buat tabel dan isi data:
+Membuat API key acak:
 
-   ```
-   php artisan migrate
-   php artisan games:import
-   ```
+```
+php -r "echo bin2hex(random_bytes(24));"
+```
 
-   Hasil yang benar: `Berhasil mengimpor 27075 game.`
+> ⚠️ **Jangan** mengunggah `.env` ke Git. File itu sudah masuk `.gitignore`.
 
-7. Jalankan server (biarkan terminal tetap terbuka):
+**5. Buat tabel dan isi data:**
 
-   ```
-   php artisan serve
-   ```
+```
+php artisan migrate
+php artisan games:import
+```
 
-   - API: http://127.0.0.1:8000/api
-   - Halaman web: http://127.0.0.1:8000/web/
+Hasil yang benar: `Berhasil mengimpor 27075 game.`
 
-Setelah mengubah `.env`, jalankan `php artisan config:clear` lalu mulai ulang `php artisan serve`.
+**6. Jalankan server** (biarkan terminal tetap terbuka):
 
-## Endpoint
+```
+php artisan serve
+```
+
+| Apa | Alamat |
+| --- | --- |
+| API | http://127.0.0.1:8000/api |
+| Dashboard web | http://127.0.0.1:8000/web/ |
+
+> 💡 Setelah mengubah `.env`, jalankan `php artisan config:clear` lalu mulai ulang `php artisan serve`.
+
+## 🖥️ Dashboard web
+
+Buka http://127.0.0.1:8000/web/ saat server berjalan. Menu di sisi kiri, pencarian dan status login di bilah atas, konten dalam kartu. Tampilan menyesuaikan layar kecil.
+
+| Menu | Isi |
+| --- | --- |
+| **Daftar** | Cari nama, filter genre dan harga, pagination |
+| **Top** | Peringkat game terbaik (5, 10, atau 20) |
+| **Statistik** | Tabel per genre dan per tahun |
+| **Monitoring** | Empat sinyal dengan grafik dan log request terbaru, diperbarui tiap 5 detik |
+| **Akun** | Daftar, login, logout, tambah game, hapus game |
+
+API key tidak tertanam di kode web. Kamu mengetiknya sendiri saat menambah atau menghapus game.
+File: `public/web/index.html`, `style.css`, `app.js`.
+
+## 🔌 Endpoint
 
 Alamat dasar: `http://127.0.0.1:8000/api`. Kirim header `Accept: application/json` pada semua request.
 
-### Akun
+<details open>
+<summary><b>Akun</b></summary>
 
 | Method | Path | Akses | Keterangan | Status |
 | --- | --- | --- | --- | --- |
@@ -106,7 +133,10 @@ Alamat dasar: `http://127.0.0.1:8000/api`. Kirim header `Accept: application/jso
 | POST | `/auth/refresh` | token | tukar token dengan yang baru | 200 / 401 |
 | POST | `/auth/logout` | token | cabut token (masuk blacklist) | 200 / 401 |
 
-### Game dan statistik
+</details>
+
+<details open>
+<summary><b>Game, statistik, dan monitoring</b></summary>
 
 | Method | Path | Akses | Keterangan | Status |
 | --- | --- | --- | --- | --- |
@@ -117,23 +147,13 @@ Alamat dasar: `http://127.0.0.1:8000/api`. Kirim header `Accept: application/jso
 | POST | `/games` | token + API key | tambah game | 201 / 401 / 422 |
 | PUT | `/games/{appid}` | token + API key | ubah game | 200 / 401 / 404 / 422 |
 | DELETE | `/games/{appid}` | token + API key | hapus game | 200 / 401 / 404 |
-| GET | `/stats/genre` | publik | jumlah game, harga dan rating rata-rata per genre | 200 |
-| GET | `/stats/year` | publik | jumlah game, harga dan rating rata-rata per tahun | 200 |
-| GET | `/monitoring?menit=60` | publik | ringkasan Latency, Traffic, Errors, Saturation, dan log terbaru (`menit` 1 sampai 1440) | 200 |
+| GET | `/stats/genre` | publik | statistik per genre | 200 |
+| GET | `/stats/year` | publik | statistik per tahun rilis | 200 |
+| GET | `/monitoring?menit=60` | publik | ringkasan empat sinyal dan log terbaru (`menit` 1 sampai 1440) | 200 |
 
-## Keamanan
+</details>
 
-| Lapisan | Cara kerja |
-| --- | --- |
-| JWT | Login menghasilkan token (berlaku 60 menit). Kirim sebagai header `Authorization: Bearer <token>`. |
-| API key | Operasi tulis (`POST`, `PUT`, `DELETE`) juga butuh header `X-API-KEY` yang sama dengan `API_KEY` di `.env`. |
-| Logout | Token dimasukkan ke blacklist sehingga langsung tidak berlaku. |
-| Validasi | Input yang salah ditolak dengan `422` dan pesan yang jelas. |
-| Basis data | Semua query lewat Eloquent (parameter terikat), aman dari SQL injection. |
-
-Tanpa token, endpoint yang dilindungi menjawab `401`. Tanpa atau dengan API key salah, penulisan data juga `401`.
-
-Contoh:
+Contoh alur menambah game:
 
 ```
 POST /api/auth/login
@@ -144,35 +164,34 @@ Authorization: Bearer <token>
 X-API-KEY: <API_KEY dari .env>
 ```
 
-## Halaman web
+## 🔐 Keamanan
 
-Buka http://127.0.0.1:8000/web/ (server harus berjalan). Lima tab:
+| Lapisan | Cara kerja |
+| --- | --- |
+| **JWT** | Login menghasilkan token (berlaku 60 menit). Kirim sebagai `Authorization: Bearer <token>` |
+| **API key** | Operasi tulis (`POST`, `PUT`, `DELETE`) juga butuh header `X-API-KEY` yang sama dengan `API_KEY` di `.env` |
+| **Logout** | Token masuk blacklist sehingga langsung tidak berlaku |
+| **Validasi** | Input yang salah ditolak dengan `422` dan pesan yang jelas |
+| **Basis data** | Semua query lewat Eloquent (parameter terikat), aman dari SQL injection |
 
-- **Daftar:** cari nama, filter genre dan harga, pagination.
-- **Top:** peringkat game terbaik (5, 10, atau 20).
-- **Statistik:** tabel per genre dan per tahun.
-- **Monitoring:** dashboard empat sinyal dengan grafik dan log request terbaru (lihat bagian Monitoring).
-- **Akun:** daftar, login, logout, tambah game, dan hapus game (tombol Hapus tampil setelah login).
+Tanpa token, endpoint yang dilindungi menjawab `401`. Tanpa API key atau dengan API key salah, penulisan data juga `401`.
 
-API key tidak tertanam di kode web. Kamu mengetiknya sendiri saat menambah atau menghapus game.
+## 📈 Monitoring
 
-File: `public/web/index.html`, `style.css`, `app.js`.
-
-## Monitoring
-
-Setiap request ke API dicatat oleh middleware `MonitorRequests` ke tabel `request_logs` dan ke file `storage/logs/monitoring-TANGGAL.log` (level `info`, `warning` untuk 4xx, `error` untuk 5xx). Request ke `/api/monitoring` sendiri tidak dicatat.
+Setiap request ke API dicatat oleh middleware `MonitorRequests` ke tabel `request_logs` dan ke file `storage/logs/monitoring-TANGGAL.log`.
+Level log: `info`, `warning` untuk 4xx, `error` untuk 5xx. Request ke `/api/monitoring` sendiri tidak dicatat.
 
 | Sinyal | Yang diukur |
 | --- | --- |
-| Latency | rata-rata, p95, dan terlama; juga per endpoint |
-| Traffic | jumlah request, request per menit, per method, per menit (grafik) |
-| Errors | jumlah dan persen 4xx dan 5xx, komposisi per status |
-| Saturation | memori PHP terhadap batas, request berjalan, ukuran database, jumlah log |
+| ⏱️ **Latency** | rata-rata, p95, dan terlama; juga per endpoint |
+| 🚦 **Traffic** | jumlah request, request per menit, per method, grafik per menit |
+| ❌ **Errors** | jumlah dan persen 4xx dan 5xx, komposisi per status |
+| 🧠 **Saturation** | memori PHP terhadap batas, request berjalan, ukuran database, jumlah log |
 
-Contoh: `GET /api/monitoring?menit=60`. Hasilnya JSON berisi `latency`, `traffic`, `errors`, `saturation`, dan `log_terbaru`.
-Di web, buka tab **Monitoring** (pembaruan otomatis tiap 5 detik). Beban CPU hanya tersedia di Linux dan macOS, di Windows bernilai `null`.
+Contoh: `GET /api/monitoring?menit=60` menghasilkan JSON berisi `latency`, `traffic`, `errors`, `saturation`, dan `log_terbaru`.
+Beban CPU hanya tersedia di Linux dan macOS, di Windows bernilai `null`.
 
-## Pengujian di Postman
+## ✅ Pengujian di Postman
 
 1. Klik **Import**, pilih `postman/Steam_Games_API.postman_collection.json`.
 2. Buka **Variables** pada koleksi, lalu isi:
@@ -181,14 +200,16 @@ Di web, buka tab **Monitoring** (pembaruan otomatis tiap 5 detik). Beban CPU han
    - `token` dan `new_id` dibiarkan kosong, terisi otomatis oleh skrip.
 3. Klik kanan koleksi, pilih **Run collection**, jalankan berurutan.
 
-Hasil yang benar: **27 request, 62 tes, semuanya lulus**. Folder `Auth - Logout` sengaja berada paling akhir,
-karena Logout mencabut token yang dipakai folder lain.
+Hasil yang benar: **27 request, 63 tes, semuanya lulus**.
+Folder `Auth - Logout` sengaja paling akhir karena Logout mencabut token yang dipakai folder lain.
 
-## Data dan proses cleaning
+## 🧹 Data dan proses cleaning
 
-Hasil cleaning sudah ada di `database/data/steam_clean.csv`. Skripnya di `cleaning/clean_data.py`
-(Python + pandas) dengan data mentah `cleaning/data/steam_raw.csv`. Mengulangnya opsional:
-`cd cleaning`, lalu `python clean_data.py`.
+<details>
+<summary><b>Lihat langkah cleaning</b></summary>
+
+Hasil cleaning sudah ada di `database/data/steam_clean.csv`. Skripnya di `cleaning/clean_data.py` (Python + pandas) dengan data mentah `cleaning/data/steam_raw.csv`.
+Mengulangnya opsional: `cd cleaning`, lalu `python clean_data.py`.
 
 1. Hapus duplikat berdasarkan `appid`.
 2. Rapikan spasi. `developer` dan `publisher` kosong diisi "Unknown".
@@ -199,18 +220,39 @@ Hasil cleaning sudah ada di `database/data/steam_clean.csv`. Skripnya di `cleani
 
 Mengembalikan data ke kondisi awal (menghapus semua perubahan): `php artisan games:import`.
 
-## Struktur penting
+</details>
+
+## 🗂️ Struktur penting
+
+<details>
+<summary><b>Lihat lokasi file</b></summary>
 
 | Lokasi | Isi |
 | --- | --- |
 | `routes/api.php` | daftar URL API |
 | `app/Http/Controllers/` | `GameController`, `StatsController`, `AuthController`, `MonitoringController` |
 | `app/Http/Middleware/CheckApiKey.php` | pemeriksa header `X-API-KEY` |
-| `app/Http/Middleware/MonitorRequests.php` | pencatat setiap request (monitoring) |
-| `app/Http/Controllers/MonitoringController.php` | menghitung empat sinyal |
+| `app/Http/Middleware/MonitorRequests.php` | pencatat setiap request |
 | `app/Models/Game.php` | model tabel `games` |
 | `app/Models/RequestLog.php` | model tabel `request_logs` |
 | `app/Console/Commands/ImportGames.php` | perintah `games:import` |
 | `database/migrations/` | rancangan tabel |
-| `public/web/` | halaman web |
+| `public/web/` | dashboard web |
 | `postman/` | koleksi Postman |
+
+</details>
+
+## ⚠️ Batasan yang diketahui
+
+- **Rate limit belum diterapkan.** Usulan: middleware `throttle` Laravel yang menjawab `429`.
+- Endpoint `/api/monitoring` bersifat publik. Untuk penggunaan nyata sebaiknya dilindungi token.
+- Pendaftaran akun terbuka untuk siapa saja dan belum ada peran (admin atau pengguna biasa).
+- `php artisan serve` hanya untuk pengembangan: memproses satu request pada satu waktu dan memakai HTTP, bukan HTTPS.
+
+---
+
+<div align="center">
+
+Dibuat untuk tugas Pemrograman API · Laravel 12 · MySQL
+
+</div>
