@@ -242,13 +242,6 @@ Mengembalikan data ke kondisi awal (menghapus semua perubahan): `php artisan gam
 
 </details>
 
-## ⚠️ Batasan yang diketahui
-
-- **Rate limit belum diterapkan.** Usulan: middleware `throttle` Laravel yang menjawab `429`.
-- Endpoint `/api/monitoring` bersifat publik. Untuk penggunaan nyata sebaiknya dilindungi token.
-- Pendaftaran akun terbuka untuk siapa saja dan belum ada peran (admin atau pengguna biasa).
-- `php artisan serve` hanya untuk pengembangan: memproses satu request pada satu waktu dan memakai HTTP, bukan HTTPS.
-
 ---
 
 <div align="center">
