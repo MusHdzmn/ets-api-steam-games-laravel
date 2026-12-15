@@ -34,6 +34,21 @@ function pesanError(data, cadangan) {
     return teks || cadangan;
 }
 
+// Warna avatar dari nama (selalu sama untuk nama yang sama)
+function warnaAvatar(nama) {
+    let h = 0;
+    for (const c of String(nama)) h = (h * 31 + c.codePointAt(0)) % 360;
+    return `background:hsl(${h} 80% 93%);color:hsl(${h} 55% 38%)`;
+}
+
+// Kelas warna untuk persen ulasan positif
+function kelasRating(persen) {
+    const n = Number(persen);
+    if (n >= 80) return 'tinggi';
+    if (n >= 60) return 'sedang';
+    return 'rendah';
+}
+
 // ---------- Tab ----------
 document.querySelectorAll('nav button').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -41,6 +56,8 @@ document.querySelectorAll('nav button').forEach((btn) => {
             b.classList.toggle('active', b === btn));
         document.querySelectorAll('.tab').forEach((t) =>
             t.classList.toggle('active', t.id === btn.dataset.tab));
+
+        $('judul-halaman').textContent = btn.dataset.judul || btn.textContent.trim();
 
         if (btn.dataset.tab === 'top') muatTop();
         if (btn.dataset.tab === 'statistik') muatStatistik();
@@ -52,11 +69,22 @@ document.querySelectorAll('nav button').forEach((btn) => {
     });
 });
 
+// Kolom cari di bilah atas: pindah ke tab Daftar lalu cari
+$('form-atas').addEventListener('submit', (e) => {
+    e.preventDefault();
+    $('q').value = $('q-atas').value.trim();
+    halaman = 1;
+    document.querySelector('nav button[data-tab="daftar"]').click();
+    muatDaftar();
+});
+
 // ---------- Tab Daftar ----------
 function kartu(g) {
     const gratis = g.is_free === true || g.is_free === 1 || Number(g.price) === 0;
     const harga = gratis ? 'Gratis' : '$' + Number(g.price).toFixed(2);
-    const genre = String(g.genres || '').split(';').join(', ');
+    const tags = String(g.genres || '').split(';').filter(Boolean).slice(0, 3)
+        .map((t) => `<span class="tag">${esc(t)}</span>`).join('');
+    const inisial = Array.from(String(g.name || '?'))[0].toUpperCase();
 
     // Tombol hapus hanya muncul kalau sudah login
     const tombolHapus = token
@@ -66,11 +94,18 @@ function kartu(g) {
 
     return `
         <article class="kartu">
-            <h3>${esc(g.name)}</h3>
-            <p class="meta">${esc(g.developer)} · ${esc(g.release_year)}</p>
-            <p>${esc(genre)}</p>
-            <p class="harga">${esc(harga)}
-                <span class="rating">${esc(g.positive_pct)}% positif</span></p>
+            <div class="kartu-atas">
+                <div class="avatar" style="${warnaAvatar(g.name)}">${esc(inisial)}</div>
+                <div>
+                    <h3>${esc(g.name)}</h3>
+                    <p class="meta">${esc(g.developer)} · ${esc(g.release_year)}</p>
+                </div>
+            </div>
+            <div class="tags">${tags}</div>
+            <div class="kartu-bawah">
+                <span class="harga">${esc(harga)}</span>
+                <span class="rating-pill ${kelasRating(g.positive_pct)}">${esc(g.positive_pct)}% positif</span>
+            </div>
             ${tombolHapus}
         </article>`;
 }
@@ -108,8 +143,8 @@ async function muatDaftar() {
         return muatDaftar();
     }
 
-    $('info').textContent = `${j.total} game ditemukan`;
-    $('hasil').innerHTML = baris(j).map(kartu).join('') || '<p>Tidak ada hasil.</p>';
+    $('info').textContent = `${angka(j.total)} game ditemukan`;
+    $('hasil').innerHTML = baris(j).map(kartu).join('') || '<p class="kosong">Tidak ada hasil.</p>';
     $('halaman').textContent = `Halaman ${j.current_page} dari ${lastPage}`;
     $('prev').disabled = halaman <= 1;
     $('next').disabled = halaman >= lastPage;
@@ -154,14 +189,22 @@ $('hasil').addEventListener('click', async (e) => {
 async function muatTop() {
     const r = await api('/games/top?limit=' + $('limit').value);
     if (!r.ok) {
-        $('hasil-top').innerHTML = '<li>Gagal memuat data.</li>';
+        $('hasil-top').innerHTML = '<li class="kosong">Gagal memuat data.</li>';
         return;
     }
-    $('hasil-top').innerHTML = baris(r.data).map((g) => `
-        <li><strong>${esc(g.name)}</strong>
-            · ${esc(g.positive_pct)}% positif
-            · ${Number(g.positive_ratings).toLocaleString('id-ID')} ulasan positif</li>
-    `).join('');
+    $('hasil-top').innerHTML = baris(r.data).map((g, i) => {
+        const persen = Number(g.positive_pct) || 0;
+        return `
+        <li class="top-item">
+            <span class="rank">${i + 1}</span>
+            <div class="top-info">
+                <strong>${esc(g.name)}</strong>
+                <span class="meta">${Number(g.positive_ratings).toLocaleString('id-ID')} ulasan positif</span>
+                <div class="trek"><div class="isi" style="width:${persen}%"></div></div>
+            </div>
+            <span class="rating-pill ${kelasRating(persen)}">${esc(g.positive_pct)}%</span>
+        </li>`;
+    }).join('');
 }
 $('limit').addEventListener('change', muatTop);
 
@@ -206,6 +249,42 @@ function isiPanel(judul, utama, rincian, nada = '') {
         <ul>${daftar}</ul>`;
 }
 
+// Kartu besar di atas: status kesehatan server secara ringkas
+function isiHero(lat, err) {
+    const p95 = Number(lat.p95_ms);
+    const alasan = [];
+    if (p95 > 500) alasan.push('ada halaman yang lambat');
+    if (err.error_4xx > 0) alasan.push('ada permintaan yang ditolak');
+
+    let status = 'Sehat';
+    let nada = 'ok';
+    let kalimat = 'Semua ukuran masih dalam batas wajar.';
+
+    if (err.error_5xx > 0) {
+        status = 'Bermasalah';
+        nada = 'bahaya';
+        kalimat = 'Ada kesalahan dari sisi server.';
+    } else if (alasan.length) {
+        status = 'Perlu perhatian';
+        nada = 'waspada';
+        kalimat = alasan.join(' dan ').replace(/^./, (c) => c.toUpperCase()) + '.';
+    }
+
+    const posisi = Math.min((p95 / 1000) * 100, 100);
+
+    return `
+        <div class="hero-kiri">
+            <span class="hero-label">Kesehatan server</span>
+            <div class="hero-status ${nada}">${status}</div>
+            <p>${esc(kalimat)}</p>
+        </div>
+        <div class="hero-kanan">
+            <div class="meter-judul"><span>Waktu terlambat (p95)</span><strong>${ms(p95)}</strong></div>
+            <div class="meter"><i style="left:${posisi}%"></i></div>
+            <div class="meter-skala"><span>Cepat</span><span>Lambat</span></div>
+        </div>`;
+}
+
 // Grafik batang traffic per menit (SVG). Bagian merah = request yang error.
 // Garis kuning = rata-rata latency per menit (skala sendiri).
 function grafikTraffic(data) {
@@ -234,8 +313,8 @@ function grafikTraffic(data) {
         const he = (Number(d.error) / maks) * tinggi;
 
         isi += `<g><title>${esc(d.menit)} - ${esc(d.jumlah)} request, ${esc(d.error)} error, rata-rata ${esc(d.rata_ms)} ms</title>`
-             + `<rect class="bar" x="${x}" y="${atas + tinggi - h}" width="${lebar}" height="${h}" rx="2"/>`
-             + (he > 0 ? `<rect class="bar-err" x="${x}" y="${atas + tinggi - he}" width="${lebar}" height="${he}" rx="2"/>` : '')
+             + `<rect class="bar" x="${x}" y="${atas + tinggi - h}" width="${lebar}" height="${h}" rx="3"/>`
+             + (he > 0 ? `<rect class="bar-err" x="${x}" y="${atas + tinggi - he}" width="${lebar}" height="${he}" rx="3"/>` : '')
              + '</g>';
 
         if (i % langkah === 0) {
@@ -253,7 +332,7 @@ function grafikTraffic(data) {
     isi += `<polyline class="garis-ms" points="${titik.join(' ')}"/>`;
     data.forEach((d, i) => {
         const [x, y] = titik[i].split(',');
-        isi += `<circle class="titik-ms" cx="${x}" cy="${y}" r="3"><title>${esc(d.menit)} - rata-rata ${esc(d.rata_ms)} ms</title></circle>`;
+        isi += `<circle class="titik-ms" cx="${x}" cy="${y}" r="3.5"><title>${esc(d.menit)} - rata-rata ${esc(d.rata_ms)} ms</title></circle>`;
     });
 
     return `<svg viewBox="0 0 ${W} ${H}" class="svg" role="img" aria-label="Grafik traffic per menit">${isi}</svg>
@@ -261,7 +340,7 @@ function grafikTraffic(data) {
             <i class="k kuning"></i> Latency rata-rata (puncak ${ms(maksMs)})</p>`;
 }
 
-// Batang horizontal: panjang = rata-rata, garis putih = p95
+// Batang horizontal: panjang = rata-rata, garis tegak = p95
 function grafikLatency(data) {
     if (!data.length) return KOSONG;
 
@@ -297,7 +376,7 @@ function grafikStatus(perStatus) {
     const total = Object.values(kel).reduce((a, b) => a + b, 0);
     if (!total) return KOSONG;
 
-    const warna = { 2: '#6fcf97', 3: '#6ea8ff', 4: '#f2c94c', 5: '#ff6b6b' };
+    const warna = { 2: '#12b76a', 3: '#2f6bff', 4: '#f79009', 5: '#f04438' };
     const nama = { 2: '2xx berhasil', 3: '3xx alihan', 4: '4xx salah klien', 5: '5xx salah server' };
 
     let dari = 0;
@@ -363,6 +442,9 @@ async function muatMonitoring() {
     const sat = d.saturation;
 
     $('m-waktu').textContent = 'Diperbarui ' + new Date().toLocaleTimeString('id-ID');
+
+    // Kartu besar status kesehatan
+    $('m-hero').innerHTML = isiHero(lat, err);
 
     // Kartu ringkas. Latency kuning kalau p95 > 500 ms
     $('m-latency').innerHTML = isiPanel(
@@ -461,6 +543,10 @@ function tampilAkun(user) {
     } else {
         gantiForm('login');
     }
+
+    // Lencana status login di bilah atas
+    $('status-user').textContent = user ? user.name : 'Belum login';
+    $('status-user').classList.toggle('aktif', !!user);
 
     // Status login berubah -> muat ulang daftar supaya tombol Hapus muncul/hilang
     if (!!user !== sudahLogin) {
@@ -600,3 +686,4 @@ $('form-tambah').addEventListener('submit', async (e) => {
 
 // ---------- Mulai ----------
 muatDaftar();
+if (token) muatAkun();

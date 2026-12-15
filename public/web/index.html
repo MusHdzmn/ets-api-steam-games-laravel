@@ -7,166 +7,225 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <header>
-        <h1>Steam Games Explorer</h1>
-        <nav>
-            <button data-tab="daftar" class="active">Daftar</button>
-            <button data-tab="top">Top</button>
-            <button data-tab="statistik">Statistik</button>
-            <button data-tab="monitoring">Monitoring</button>
-            <button data-tab="akun">Akun</button>
-        </nav>
-    </header>
+    <div class="app">
 
-    <main>
-        <!-- Tab 1: daftar dan pencarian -->
-        <section id="daftar" class="tab active">
-            <form id="form-cari">
-                <input id="q" placeholder="Cari nama game (mis. portal)">
-                <input id="genre" placeholder="Genre (mis. RPG)">
-                <input id="min" type="number" min="0" step="0.01" placeholder="Harga min">
-                <input id="max" type="number" min="0" step="0.01" placeholder="Harga maks">
-                <button type="submit">Cari</button>
-            </form>
-            <p id="info"></p>
-            <div id="hasil" class="grid"></div>
-            <div class="pager">
-                <button id="prev">Sebelumnya</button>
-                <span id="halaman"></span>
-                <button id="next">Berikutnya</button>
-            </div>
-        </section>
-
-        <!-- Tab 2: top game -->
-        <section id="top" class="tab">
-            <label>Tampilkan
-                <select id="limit">
-                    <option value="5">5</option>
-                    <option value="10" selected>10</option>
-                    <option value="20">20</option>
-                </select>
-                game terbaik
-            </label>
-            <ol id="hasil-top"></ol>
-        </section>
-
-        <!-- Tab 3: statistik -->
-        <section id="statistik" class="tab">
-            <h2>Per genre</h2>
-            <table id="tabel-genre"></table>
-            <h2>Per tahun rilis</h2>
-            <table id="tabel-tahun"></table>
-        </section>
-
-        <!-- Tab 4: monitoring (Four Golden Signals) -->
-        <section id="monitoring" class="tab">
-            <div class="bar-monitor">
-                <label>Jendela waktu
-                    <select id="m-menit">
-                        <option value="15">15 menit</option>
-                        <option value="60" selected>1 jam</option>
-                        <option value="1440">24 jam</option>
-                    </select>
-                </label>
-                <label class="centang">
-                    <input type="checkbox" id="m-auto" checked>
-                    Perbarui otomatis (5 detik)
-                </label>
-                <button id="m-muat">Muat ulang</button>
-                <span id="m-waktu" class="meta"></span>
-            </div>
-            <p id="m-pesan" class="pesan"></p>
-
-            <div class="sinyal">
-                <div class="panel" id="m-latency"></div>
-                <div class="panel" id="m-traffic"></div>
-                <div class="panel" id="m-errors"></div>
-                <div class="panel" id="m-saturation"></div>
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="brand">
+                <span class="logo">
+                    <svg viewBox="0 0 24 24"><path d="M12 2.5l8.5 9.5-8.5 9.5L3.5 12z"/></svg>
+                </span>
+                <span class="brand-nama">Steam Games</span>
             </div>
 
-            <div class="chart-grid">
-                <div class="kotak lebar">
-                    <h2>Traffic per menit</h2>
-                    <div id="c-traffic"></div>
-                </div>
-                <div class="kotak">
-                    <h2>Latency per endpoint</h2>
-                    <div id="c-latency"></div>
-                </div>
-                <div class="kotak">
-                    <h2>Komposisi status</h2>
-                    <div id="c-status"></div>
-                </div>
-                <div class="kotak lebar">
-                    <h2>Saturation</h2>
-                    <div id="c-saturation"></div>
-                </div>
-                <div class="kotak lebar">
-                    <h2>Log request terbaru</h2>
-                    <table id="m-tabel-log"></table>
-                </div>
+            <nav>
+                <button data-tab="daftar" data-judul="Daftar Game" class="active">
+                    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg>
+                    <span>Daftar</span>
+                </button>
+                <button data-tab="top" data-judul="Peringkat Game">
+                    <svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>
+                    <span>Top</span>
+                </button>
+                <button data-tab="statistik" data-judul="Statistik">
+                    <svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>
+                    <span>Statistik</span>
+                </button>
+                <button data-tab="monitoring" data-judul="Monitoring API">
+                    <svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+                    <span>Monitoring</span>
+                </button>
+                <button data-tab="akun" data-judul="Akun">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+                    <span>Akun</span>
+                </button>
+            </nav>
+
+            <div class="side-card">
+                <strong>27.075 game</strong>
+                <span>Dataset Kaggle: Steam Store Games</span>
+                <div class="bar-tipis"><i></i></div>
             </div>
+        </aside>
 
-            <details class="rincian">
-                <summary>Tabel rincian (data mentah)</summary>
+        <!-- Konten -->
+        <div class="main">
+            <header class="topbar">
+                <h1 id="judul-halaman">Daftar Game</h1>
 
-                <h2>Latency per endpoint</h2>
-                <table id="m-tabel-endpoint"></table>
-
-                <h2>Traffic per menit</h2>
-                <table id="m-tabel-menit"></table>
-
-                <h2>Errors per status</h2>
-                <table id="m-tabel-status"></table>
-
-                <h2>Saturation</h2>
-                <table id="m-tabel-saturation"></table>
-            </details>
-        </section>
-
-        <!-- Tab 5: akun -->
-        <section id="akun" class="tab">
-            <form id="form-login">
-                <h2>Login</h2>
-                <input id="email" type="email" placeholder="Email" required>
-                <input id="password" type="password" placeholder="Password" required>
-                <button type="submit">Login</button>
-                <p id="pesan-login" class="pesan"></p>
-                <p class="tautan">Belum punya akun?
-                    <a href="#" id="ke-register">Daftar</a></p>
-            </form>
-
-            <form id="form-register" hidden>
-                <h2>Daftar akun</h2>
-                <input id="r-nama" placeholder="Nama" required>
-                <input id="r-email" type="email" placeholder="Email" required>
-                <input id="r-password" type="password" placeholder="Password (min. 8 karakter)" required>
-                <input id="r-konfirmasi" type="password" placeholder="Ulangi password" required>
-                <button type="submit">Daftar</button>
-                <p id="pesan-register" class="pesan"></p>
-                <p class="tautan">Sudah punya akun?
-                    <a href="#" id="ke-login">Login</a></p>
-            </form>
-
-            <div id="box-user" hidden>
-                <h2>Halo, <span id="nama-user"></span></h2>
-                <button id="btn-logout">Logout</button>
-
-                <form id="form-tambah">
-                    <h2>Tambah game</h2>
-                    <input id="t-name" placeholder="Nama game" required>
-                    <input id="t-genres" placeholder="Genre (pisah dengan ;, mis. Indie;Casual)" required>
-                    <input id="t-price" type="number" min="0" step="0.01" placeholder="Harga" required>
-                    <input id="t-date" type="date" required>
-                    <input id="t-pos" type="number" min="0" placeholder="Rating positif" required>
-                    <input id="t-neg" type="number" min="0" placeholder="Rating negatif" required>
-                    <input id="t-key" type="password" placeholder="API key (diketik manual)" required>
-                    <button type="submit">Simpan</button>
-                    <p id="pesan-tambah" class="pesan"></p>
+                <form id="form-atas" class="cari-atas">
+                    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+                    <input id="q-atas" placeholder="Cari game..." autocomplete="off">
                 </form>
-            </div>
-        </section>
-    </main>
+
+                <span class="pill" id="status-user">Belum login</span>
+            </header>
+
+            <main>
+                <!-- Tab 1: daftar dan pencarian -->
+                <section id="daftar" class="tab active">
+                    <form id="form-cari" class="filter">
+                        <input id="q" placeholder="Cari nama game (mis. portal)">
+                        <input id="genre" placeholder="Genre (mis. RPG)">
+                        <input id="min" type="number" min="0" step="0.01" placeholder="Harga min">
+                        <input id="max" type="number" min="0" step="0.01" placeholder="Harga maks">
+                        <button type="submit" class="utama">Cari</button>
+                    </form>
+                    <p id="info" class="info"></p>
+                    <div id="hasil" class="grid"></div>
+                    <div class="pager">
+                        <button id="prev">Sebelumnya</button>
+                        <span id="halaman"></span>
+                        <button id="next">Berikutnya</button>
+                    </div>
+                </section>
+
+                <!-- Tab 2: top game -->
+                <section id="top" class="tab">
+                    <div class="kotak">
+                        <div class="kotak-kepala">
+                            <h2>Game dengan ulasan terbaik</h2>
+                            <label class="pilih">Tampilkan
+                                <select id="limit">
+                                    <option value="5">5</option>
+                                    <option value="10" selected>10</option>
+                                    <option value="20">20</option>
+                                </select>
+                            </label>
+                        </div>
+                        <ol id="hasil-top" class="top-list"></ol>
+                    </div>
+                </section>
+
+                <!-- Tab 3: statistik -->
+                <section id="statistik" class="tab">
+                    <div class="kotak">
+                        <h2>Per genre</h2>
+                        <div class="tabel-scroll"><table id="tabel-genre"></table></div>
+                    </div>
+                    <div class="kotak">
+                        <h2>Per tahun rilis</h2>
+                        <div class="tabel-scroll"><table id="tabel-tahun"></table></div>
+                    </div>
+                </section>
+
+                <!-- Tab 4: monitoring (Four Golden Signals) -->
+                <section id="monitoring" class="tab">
+                    <div class="bar-monitor">
+                        <label class="pilih">Jendela waktu
+                            <select id="m-menit">
+                                <option value="15">15 menit</option>
+                                <option value="60" selected>1 jam</option>
+                                <option value="1440">24 jam</option>
+                            </select>
+                        </label>
+                        <label class="centang">
+                            <input type="checkbox" id="m-auto" checked>
+                            Perbarui otomatis (5 detik)
+                        </label>
+                        <button id="m-muat">Muat ulang</button>
+                        <span id="m-waktu" class="meta"></span>
+                    </div>
+                    <p id="m-pesan" class="pesan"></p>
+
+                    <div class="hero" id="m-hero"></div>
+
+                    <div class="sinyal">
+                        <div class="panel" id="m-latency"></div>
+                        <div class="panel" id="m-traffic"></div>
+                        <div class="panel" id="m-errors"></div>
+                        <div class="panel" id="m-saturation"></div>
+                    </div>
+
+                    <div class="chart-grid">
+                        <div class="kotak lebar">
+                            <h2>Traffic per menit</h2>
+                            <div id="c-traffic"></div>
+                        </div>
+                        <div class="kotak">
+                            <h2>Latency per endpoint</h2>
+                            <div id="c-latency"></div>
+                        </div>
+                        <div class="kotak">
+                            <h2>Komposisi status</h2>
+                            <div id="c-status"></div>
+                        </div>
+                        <div class="kotak lebar">
+                            <h2>Saturation</h2>
+                            <div id="c-saturation"></div>
+                        </div>
+                        <div class="kotak lebar">
+                            <h2>Log request terbaru</h2>
+                            <div class="tabel-scroll"><table id="m-tabel-log"></table></div>
+                        </div>
+                    </div>
+
+                    <details class="rincian">
+                        <summary>Tabel rincian (data mentah)</summary>
+
+                        <h2>Latency per endpoint</h2>
+                        <table id="m-tabel-endpoint"></table>
+
+                        <h2>Traffic per menit</h2>
+                        <table id="m-tabel-menit"></table>
+
+                        <h2>Errors per status</h2>
+                        <table id="m-tabel-status"></table>
+
+                        <h2>Saturation</h2>
+                        <table id="m-tabel-saturation"></table>
+                    </details>
+                </section>
+
+                <!-- Tab 5: akun -->
+                <section id="akun" class="tab">
+                    <div class="akun-wrap">
+                        <form id="form-login">
+                            <h2>Login</h2>
+                            <input id="email" type="email" placeholder="Email" required>
+                            <input id="password" type="password" placeholder="Password" required>
+                            <button type="submit" class="utama">Login</button>
+                            <p id="pesan-login" class="pesan"></p>
+                            <p class="tautan">Belum punya akun?
+                                <a href="#" id="ke-register">Daftar</a></p>
+                        </form>
+
+                        <form id="form-register" hidden>
+                            <h2>Daftar akun</h2>
+                            <input id="r-nama" placeholder="Nama" required>
+                            <input id="r-email" type="email" placeholder="Email" required>
+                            <input id="r-password" type="password" placeholder="Password (min. 8 karakter)" required>
+                            <input id="r-konfirmasi" type="password" placeholder="Ulangi password" required>
+                            <button type="submit" class="utama">Daftar</button>
+                            <p id="pesan-register" class="pesan"></p>
+                            <p class="tautan">Sudah punya akun?
+                                <a href="#" id="ke-login">Login</a></p>
+                        </form>
+
+                        <div id="box-user" hidden>
+                            <div class="user-kepala">
+                                <h2>Halo, <span id="nama-user"></span></h2>
+                                <button id="btn-logout">Logout</button>
+                            </div>
+
+                            <form id="form-tambah">
+                                <h2>Tambah game</h2>
+                                <input id="t-name" placeholder="Nama game" required>
+                                <input id="t-genres" placeholder="Genre (pisah dengan ;, mis. Indie;Casual)" required>
+                                <input id="t-price" type="number" min="0" step="0.01" placeholder="Harga" required>
+                                <input id="t-date" type="date" required>
+                                <input id="t-pos" type="number" min="0" placeholder="Rating positif" required>
+                                <input id="t-neg" type="number" min="0" placeholder="Rating negatif" required>
+                                <input id="t-key" type="password" placeholder="API key (diketik manual)" required>
+                                <button type="submit" class="utama">Simpan</button>
+                                <p id="pesan-tambah" class="pesan"></p>
+                            </form>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
 
     <script src="app.js"></script>
 </body>
