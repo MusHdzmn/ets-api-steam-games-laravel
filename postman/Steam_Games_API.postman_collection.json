@@ -40,6 +40,202 @@
       ]
     },
     {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 (baru) atau 422 (email sudah terdaftar)', () => {\r\n    pm.expect(pm.response.code).to.be.oneOf([201, 422]);\r\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Admin\",\"email\":\"admin@example.com\",\"password\":\"password123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Ada access_token\", function () {",
+                  "    pm.expect(pm.response.json()).to.have.property(\"access_token\");",
+                  "});",
+                  "pm.test(\"Tipe token bearer\", function () {",
+                  "    pm.expect(pm.response.json().token_type).to.eql(\"bearer\");",
+                  "});",
+                  "pm.collectionVariables.set(\"token\", pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"admin@example.com\",\"password\":\"password123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Me",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));\r\npm.test('Email sesuai akun login', () => {\r\n    pm.expect(pm.response.json().email).to.eql('admin@example.com');\r\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Tambah game tanpa token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));\r\npm.test('Ada pesan detail', () => {\r\n    pm.expect(pm.response.json()).to.have.property('detail');\r\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"name\": \"Game Belajar Saya\",\r\n  \"genres\": \"Indie;Casual\",\r\n  \"price\": 4.99,\r\n  \"release_date\": \"2026-10-12\",\r\n  \"positive_ratings\": 80,\r\n  \"negative_ratings\": 20\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/games",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "games"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Tambah game tanpa API key",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Tanpa API key: status 401\", function () {\r\n    pm.response.to.have.status(401);\r\n});\r\npm.test(\"Pesan menyebut API key\", function () {\r\n    pm.expect(pm.response.json().detail).to.include(\"API key\");\r\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/games",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "games"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Games - Baca",
       "item": [
         {
@@ -370,7 +566,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\"price\": 9.99, \"positive_ratings\": 90, \"negative_ratings\": 10}",
+              "raw": "{\"price\": 9.99, \"positive_ratings\": 90, \"negative_ratings\": 10, \"name\": \"Nama Game Baru Kamu\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -524,6 +720,17 @@
           },
           "response": []
         }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.headers.upsert({\r\n    key: \"X-API-KEY\",\r\n    value: pm.collectionVariables.get(\"api_key\")\r\n});"
+            ]
+          }
+        }
       ]
     },
     {
@@ -588,8 +795,229 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "Monitoring",
+      "item": [
+        {
+          "name": "Monitoring Ringkasan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const d = pm.response.json();",
+                  "",
+                  "pm.test(\"Ada empat sinyal\", () => {",
+                  "    pm.expect(d).to.include.all.keys('latency', 'traffic', 'errors', 'saturation');",
+                  "});",
+                  "",
+                  "pm.test(\"Latency punya rata-rata dan p95\", () => {",
+                  "    pm.expect(d.latency).to.have.property('rata_ms');",
+                  "    pm.expect(d.latency).to.have.property('p95_ms');",
+                  "    pm.expect(d.latency.per_endpoint).to.be.an('array');",
+                  "});",
+                  "",
+                  "pm.test(\"Traffic menghitung request\", () => {",
+                  "    pm.expect(d.traffic.total_request).to.be.at.least(1);",
+                  "});",
+                  "",
+                  "pm.test(\"Errors punya persentase\", () => {",
+                  "    pm.expect(d.errors).to.have.property('persen_error');",
+                  "    pm.expect(d.errors).to.have.property('error_4xx');",
+                  "    pm.expect(d.errors).to.have.property('error_5xx');",
+                  "});",
+                  "",
+                  "pm.test(\"Saturation punya memori dan ukuran database\", () => {",
+                  "    pm.expect(d.saturation).to.have.property('memori_maks_mb');",
+                  "    pm.expect(d.saturation).to.have.property('ukuran_database_mb');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/monitoring?menit=60",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "monitoring"
+              ],
+              "query": [
+                {
+                  "key": "menit",
+                  "value": "60"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Monitoring jendela dibatasi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Jendela waktu dibatasi maksimal 1440 menit\", () => {",
+                  "    pm.expect(pm.response.json().jendela_menit).to.eql(1440);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/monitoring?menit=999999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "monitoring"
+              ],
+              "query": [
+                {
+                  "key": "menit",
+                  "value": "999999"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth - Logout",
+      "item": [
+        {
+          "name": "Logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Logout: status 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Me setelah logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Token lama ditolak: status 401\", function () {\r\n    pm.response.to.have.status(401);\r\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login Ulang",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});\r\npm.test(\"Ada access_token\", function () {\r\n    pm.expect(pm.response.json()).to.have.property(\"access_token\");\r\n});\r\npm.test(\"Tipe token bearer\", function () {\r\n    pm.expect(pm.response.json().token_type).to.eql(\"bearer\");\r\n});\r\npm.collectionVariables.set(\"token\", pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"admin@example.com\",\"password\":\"password123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
     }
   ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
   "event": [
     {
       "listen": "prerequest",
@@ -614,6 +1042,14 @@
     {
       "key": "base_url",
       "value": ""
+    },
+    {
+      "key": "api_key",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "secret": true
     },
     {
       "key": "new_id",
